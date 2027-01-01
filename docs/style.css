@@ -25,6 +25,9 @@
 }
 body {
   margin: 0;
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   color: var(--ink);
   background: var(--bg);
   font:
@@ -47,6 +50,8 @@ header {
   background: var(--paper);
   border-bottom: 1px solid var(--line);
   padding: 13px max(4%, (100% - 1010px)/2);
+  padding-top: calc(13px + env(safe-area-inset-top, 0px));
+  flex-wrap: wrap;
   justify-content: space-between;
 }
 button,
@@ -63,6 +68,8 @@ textarea {
   max-width: 100%;
 }
 button {
+  min-width: 44px;
+  touch-action: manipulation;
   cursor: pointer;
   justify-content: center;
   font-size: 14px;
@@ -248,9 +255,20 @@ dialog {
 dialog {
   color: inherit;
   padding: 24px;
-  width: min(465px, 94%);
-  max-height: 90dvh;
+  --room: var(--visible-height, 100vh);
+  --top: max(10px, env(safe-area-inset-top, 0px));
+  --bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  position: fixed;
+  top: calc(var(--visible-top, 0px) + (var(--room) + var(--top) - var(--bottom)) / 2);
+  bottom: auto;
+  margin: 0 auto;
+  transform: translateY(-50%);
+  width: min(500px, 94%);
+  max-width: calc(100% - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 20px);
+  max-height: calc(var(--room) - var(--top) - var(--bottom));
   overflow: auto;
+  scroll-padding-block: 16px;
+  overscroll-behavior: contain;
 }
 dialog::backdrop {
   background: #0f241e70;
@@ -299,7 +317,7 @@ form button.primary {
 .text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font: 26px/1.45 Georgia;
+  font: clamp(23px, 3.4vw, 30px)/1.45 Georgia;
 }
 hr {
   border: 0;
@@ -311,8 +329,17 @@ img {
   max-height: 290px;
   border-radius: 10px;
 }
+.study-actions {
+  padding-top: 16px;
+}
+.study-actions .full {
+  min-height: 54px;
+  margin-top: 0;
+  font-size: 16px;
+}
 .ratings button {
   flex: 1;
+  min-height: 64px;
   display: grid;
   padding: 12px 3px;
   background: var(--paper);
@@ -333,7 +360,7 @@ img {
 }
 output {
   position: fixed;
-  bottom: 18px;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
   left: 50%;
   transform: translateX(-50%);
   background: var(--ink);
@@ -346,10 +373,9 @@ output {
 .wrap {
   flex-wrap: wrap;
 }
-@media (max-width: 650px) {
+@media (max-width: 760px) {
   header {
-    flex-wrap: wrap;
-    padding: 11px 4% 6px;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 4% 6px;
     gap: 6px;
   }
   nav {
@@ -361,6 +387,8 @@ output {
   nav button {
     padding: 8px;
   }
+}
+@media (max-width: 650px) {
   main {
     margin: 22px auto;
   }
@@ -401,6 +429,9 @@ output {
   .between {
     margin-top: 23px;
   }
+  main > .between {
+    flex-wrap: wrap;
+  }
   .ratings {
     gap: 5px;
   }
@@ -433,6 +464,11 @@ a {
   }
   .brand {
     font-size: 20px;
+    gap: 4px;
+  }
+  nav button {
+    gap: 4px;
+    padding-inline: 5px;
   }
   header > .flex {
     gap: 2px;
@@ -489,7 +525,8 @@ progress::-webkit-progress-value {
 .study-counts {
   display: flex;
   justify-content: center;
-  gap: 20px;
+  gap: 6px 20px;
+  flex-wrap: wrap;
   color: var(--dim);
   font-weight: 500;
   font-size: 14px;
@@ -511,18 +548,11 @@ body > footer {
 body:has(dialog[open]) {
   overflow: hidden;
 }
-dialog {
-  overscroll-behavior: contain;
-}
-button {
-  touch-action: manipulation;
-}
 textarea,
 input,
 select {
   min-width: 0;
 }
-.dialog,
 form,
 .stack > * {
   min-width: 0;
@@ -530,7 +560,7 @@ form,
 @media (max-width: 650px) {
   .study-counts {
     font-size: 13px;
-    gap: 15px;
+    gap: 5px 15px;
   }
   main:has(.study) .between {
     margin: 10px 0;
@@ -541,18 +571,9 @@ form,
   dialog {
     padding: 18px;
   }
-  .ratings {
-    position: sticky;
-    bottom: 0;
-    padding-bottom: max(10px, env(safe-area-inset-bottom));
-    background: var(--bg);
-  }
   .study {
     padding: 26px 14px;
     min-height: 225px;
-  }
-  .ratings button {
-    min-height: 72px;
   }
 }
 output {
@@ -567,6 +588,9 @@ select {
 @media (hover: none) {
   .brand:hover {
     background: transparent;
+  }
+  .key-hint {
+    display: none;
   }
 }
 
@@ -608,4 +632,70 @@ button:disabled {
 .eyebrow {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* Respond to the available window, including iPad multitasking and rotation. */
+@media (min-width: 651px) and (min-height: 800px) {
+  .study {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    min-height: clamp(320px, 38vh, 480px);
+  }
+  .study hr {
+    width: 100%;
+  }
+  .study img {
+    margin-top: 18px;
+  }
+  .text {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+@media (pointer: coarse), (max-width: 650px) {
+  .study-actions {
+    position: sticky;
+    bottom: 0;
+    padding-block: 10px max(10px, env(safe-area-inset-bottom, 0px));
+    background: var(--bg);
+  }
+  .ratings button {
+    min-height: 72px;
+  }
+  .ratings button,
+  .study-actions .full {
+    font-size: 16px;
+  }
+  .text {
+    scroll-margin-bottom: 100px;
+  }
+}
+@media (max-height: 500px) {
+  main {
+    margin-block: 12px;
+  }
+  header {
+    padding-block: calc(4px + env(safe-area-inset-top, 0px)) 4px;
+  }
+  main > .between {
+    margin-block: 6px;
+  }
+  .study {
+    min-height: 120px;
+    padding-block: 14px;
+  }
+  .study img {
+    max-height: 45vh;
+  }
+  .ratings button {
+    min-height: 52px;
+    padding-block: 4px;
+  }
+  .study-counts, progress {
+    margin-bottom: 8px;
+  }
+  .study-actions {
+    padding-top: 6px;
+  }
 }

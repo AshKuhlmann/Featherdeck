@@ -1,0 +1,132 @@
+// Run against the same local origin as the upgrade suite. Each device gets
+// its own storage. Resizing must keep the same page, review and editor alive.
+const assert = require("node:assert/strict");
+const { chromium, webkit, firefox, devices } = require("playwright");
+
+async function checkSize(page, label) {
+  const layout = await page.evaluate(() => {
+    const modal = document.querySelector("dialog[open]");
+    const root = modal || document.documentElement;
+    const rect = modal?.getBoundingClientRect();
+    const badTargets = [...root.querySelectorAll("button")].filter((button) => {
+      if (!button.getClientRects().length) return false;
+      const { width, height } = button.getBoundingClientRect();
+      return width < 43.9 || height < 43.9;
+    });
+    return {
+      overflow: root.scrollWidth > root.clientWidth + 1,
+      outside: !!rect && (rect.top < -1 || rect.bottom > innerHeight + 1),
+      undersized: badTargets.map((b) => b.dataset.action || b.textContent),
+    };
+  });
+  assert.deepEqual(layout, { overflow: false, outside: false, undersized: [] },
+    label + " " + JSON.stringify(layout));
+}
+
+async function touch(browser, url, name, profile, width, height) {
+  const context = await browser.newContext({
+    ...devices[profile], viewport: { width, height }, hasTouch: true, isMobile: true,
+  });
+  try {
+    const p = await context.newPage();
+    const errors = [];
+    p.on("pageerror", (e) => errors.push(e.message));
+    p.setDefaultTimeout(12000);
+    const button = (action) => p.locator('[data-action="' + action + '"]:visible').first();
+    const tap = (action) => button(action).tap();
+    const resize = async (w, h) => {
+      await p.setViewportSize({ width: w, height: h });
+      await p.waitForFunction((w) => Math.abs(innerWidth - w) <= 1, w);
+      await p.evaluate(() => new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+    };
+    await p.goto(url);
+    await p.locator("body > footer").filter({ hasText: "Ready offline" }).waitFor();
+    await checkSize(p, name + " home");
+    await tap("study");
+    await button("show").waitFor();
+    const question = await p.innerText(".study .text");
+    await resize(height, width);
+    assert.equal(await p.innerText(".study .text"), question);
+    await tap("show");
+    await p.locator(".ratings button").last().waitFor();
+    assert.equal(await p.locator(".ratings button").count(), 4);
+    await checkSize(p, name + " landscape answer");
+    await resize(width, height);
+    assert.match(await p.innerText(".study"), /Ottawa/);
+    await checkSize(p, name + " portrait answer");
+    await p.locator(".ratings button").nth(2).tap();
+    await tap("undo");
+    await button("show").waitFor();
+    assert.equal(await p.innerText(".study .text"), question);
+    await tap("Browse");
+    await tap("add");
+    const front = p.locator("[name=front]");
+    await front.fill("A draft through rotation");
+    await resize(height, width);
+    await checkSize(p, name + " landscape editor");
+    await resize(320, 560);
+    await checkSize(p, name + " narrow editor");
+    assert.equal(await front.inputValue(), "A draft through rotation");
+    await p.fill("[name=back]", "Saved from the touch editor");
+    await p.locator("dialog form button.primary").tap();
+    await p.locator("dialog").waitFor({ state: "hidden" });
+    await checkSize(p, name + " narrow browse");
+    await p.reload();
+    await tap("Browse");
+    await p.fill("#search", "through rotation");
+    await p.getByText("A draft through rotation", { exact: false }).first().waitFor();
+    await tap("settings");
+    await checkSize(p, name + " narrow settings");
+    await tap("close");
+    await resize(width, height);
+    await tap("History");
+    await checkSize(p, name + " history");
+    assert.deepEqual(errors, []);
+    console.log(browser.browserType().name(), name, "rotation, touch, undo and persistence passed");
+  } finally {
+    await context.close();
+  }
+}
+
+async function desktop(browser, url) {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.setDefaultTimeout(12000);
+  try {
+    await page.goto(url);
+    await page.locator(".hero [data-action=study]").waitFor();
+    await checkSize(page, "desktop");
+    await page.locator(".hero [data-action=study]").click();
+    await page.keyboard.press("Space");
+    await page.locator(".ratings").waitFor();
+    await page.keyboard.press("3");
+    await page.locator("[data-action=undo]").waitFor();
+    await page.keyboard.press("z");
+    await page.locator("[data-action=undo]").waitFor({ state: "hidden" });
+    assert.match(await page.innerText(".study"), /Canada/);
+    await page.keyboard.press("b");
+    await page.fill("#search", "Canada");
+    assert.equal(await page.locator("#results .row").count(), 1);
+    assert.deepEqual(errors, []);
+    console.log(browser.browserType().name(), "desktop keyboard passed");
+  } finally {
+    await page.close();
+  }
+}
+
+module.exports = async function checkDevices(url) {
+  for (const engine of [webkit, chromium, firefox]) {
+    const browser = await engine.launch();
+    try {
+      await desktop(browser, url);
+      if (engine === firefox) continue;
+      await touch(browser, url, "iPhone", "iPhone 13", 390, 844);
+      await touch(browser, url, "iPad mini", "iPad Mini", 744, 1133);
+      await touch(browser, url, "iPad", "iPad Pro 11", 834, 1194);
+    } finally {
+      await browser.close();
+    }
+  }
+};

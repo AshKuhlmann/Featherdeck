@@ -305,11 +305,9 @@ async function run(engine, url) {
 (async () => {
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
   try {
-    for (const engine of [webkit, chromium])
-      await run(
-        engine,
-        process.argv[2] || "http://127.0.0.1:" + server.address().port + "/",
-      );
+    const url = process.argv[2] || "http://127.0.0.1:" + server.address().port + "/";
+    if (process.env.DEVICES_ONLY) await require("./devices.cjs")(url);
+    else for (const engine of [webkit, chromium]) await run(engine, url);
   } finally {
     server.close();
   }

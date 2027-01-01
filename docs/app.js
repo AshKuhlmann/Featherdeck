@@ -301,6 +301,22 @@ function home() {
    })
    .join("")}</section>`;
 }
+// The on-screen keyboard can shrink the visual viewport without resizing
+// the layout viewport. Keep the dialog scrollable above it, including on iPad.
+function fitDialog() {
+  const view = window.visualViewport;
+  if (!dialog.open || !view) return;
+  if (view.scale !== 1) {
+    dialog.style.removeProperty("--visible-height");
+    dialog.style.removeProperty("--visible-top");
+    return;
+  }
+  dialog.style.setProperty("--visible-height", view.height + "px");
+  dialog.style.setProperty("--visible-top", view.offsetTop + "px");
+}
+window.visualViewport?.addEventListener("resize", fitDialog);
+window.visualViewport?.addEventListener("scroll", fitDialog);
+
 function modal(title, html) {
   $("output").hidden = true;
   dialog.setAttribute("aria-label", title);
@@ -310,6 +326,7 @@ function modal(title, html) {
     '<p id="formError" role="alert"></p>';
   dialog.scrollTop = 0;
   dialog.showModal();
+  fitDialog();
 }
 function form(title, body, submit, run) {
   modal(
@@ -588,13 +605,16 @@ function study() {
   main.innerHTML += `<section class="panel study"><div class="eyebrow">${esc(deck(c.deck).name)}</div>
  <div class="text">${c.kind === "Basic" ? front : renderCloze(c)}</div>
  ${c.image ? '<img src="' + c.image + '" alt="Card illustration">' : ""}
- ${shown && c.back ? '<hr><div class="text">' + esc(c.back) + "</div>" : ""}</section><br>`;
+ ${shown && c.back ? '<hr><div class="text">' + esc(c.back) + "</div>" : ""}</section>`;
   if (!shown)
-    main.innerHTML += btn("show", "Show answer · Space", "primary full");
+    main.innerHTML +=
+      '<div class="study-actions">' +
+      btn("show", 'Show answer<span class="key-hint">· Space</span>', "primary full") +
+      "</div>";
   else {
     const now = new Date();
     main.innerHTML +=
-      '<div class="flex ratings">' +
+      '<div class="study-actions"><div class="flex ratings">' +
       [...scheduler.preview({ card: c.schedule, now })]
         .map((r) =>
           btn(
@@ -608,7 +628,7 @@ function study() {
           ),
         )
         .join("") +
-      "</div><footer>Press 1–4 to rate</footer>";
+      '</div></div><footer class="key-hint">Press 1–4 to rate</footer>';
   }
 }
 async function rate(grade) {
@@ -655,7 +675,7 @@ function settings() {
       btn("restore", "Restore file") +
       btn("recovery", "Recover") +
       '</div><input id="restore" type="file" accept=".json" hidden><hr>' +
-      "<details><summary>Install and study offline</summary><p>On iPhone, open in Safari, then tap Share → Add to Home Screen. Open the Home Screen app online and wait for Ready offline. Add your own cards there. Safari and the installed app may have separate libraries.</p><p>Save a backup in Files before changing devices or clearing browser data. Recover restores the most recent local copy from before a deletion, sync replacement or restore.</p></details>" +
+      "<details><summary>Install and study offline</summary><p>On iPhone, iPad or iPad mini, open Featherdeck in Safari. Tap Share → Add to Home Screen. If offered, select Open as Web App. In other browsers, use Install app if available, or keep using this tab.</p><p>Open the installed app online and wait for Ready offline. Browser tabs, installed apps and other devices may have separate libraries. Use a backup or Sync to move your cards.</p><p>Save a backup in Files before changing devices or clearing browser data. Recover restores the most recent local copy from before a deletion, sync replacement or restore.</p></details>" +
       (unusedExamples().length
         ? btn("examples", "Remove unused sample decks", "plain full")
         : ""),
@@ -1249,7 +1269,7 @@ function showStatus() {
     (registration?.waiting ? btn("update", "Update available") : "");
 }
 async function checkOffline() {
-  if (!("serviceWorker" in navigator)) return;
+  if (!("serviceWorker" in navigator) || !("caches" in window)) return;
   registration = await navigator.serviceWorker.register("./sw.js", {
     updateViaCache: "none",
   });
@@ -1291,6 +1311,11 @@ async function checkOffline() {
   showStatus();
 }
 async function init() {
+  if (window.isSecureContext === false) {
+    main.innerHTML = '<section class="panel study"><h2>Open over HTTPS</h2>' +
+      "<p>Use a secure connection or localhost to open your library.</p></section>";
+    return;
+  }
   const r = indexedDB.open("featherdeck-v1", 1);
   r.onupgradeneeded = () => r.result.createObjectStore("library");
   db = await request(r);

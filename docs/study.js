@@ -15,9 +15,10 @@ export function activity(logs, now = Date.now()) {
   let introduced = 0;
   for (const log of logs) {
     if (log.time < week[0].date || log.time >= tomorrow) continue;
-    const day = week.findLast((entry) => log.time >= entry.date);
-    day.count++;
-    if (day === week[6] && !log.before.reps) introduced++;
+    let index = week.length - 1;
+    while (index > 0 && log.time < week[index].date) index--;
+    week[index].count++;
+    if (index === week.length - 1 && !log.before.reps) introduced++;
   }
   return { week, today: week[6].count, introduced };
 }

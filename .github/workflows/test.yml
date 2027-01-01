@@ -26,7 +26,9 @@ jobs:
       - name: Install browser test tools
         run: |
           npm install --no-save --no-package-lock playwright@1.62.1
-          npx playwright install --with-deps chromium webkit
+          npx playwright install --with-deps chromium webkit firefox
+      - name: Phone, tablet, split view and desktop browsers
+        run: DEVICES_ONLY=1 node tests/mobile.cjs
       - name: Offline study and simulated GitHub sync
         run: node tests/browser.cjs
       - name: Upgrade, recovery and mobile layouts

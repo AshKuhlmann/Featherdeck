@@ -1,4 +1,4 @@
-const version = "featherdeck-v1-4";
+const version = "featherdeck-v1-5";
 const files = [
   "./",
   "index.html",
