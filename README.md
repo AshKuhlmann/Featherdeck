@@ -11,9 +11,9 @@ Use Featherdeck in a current browser with JavaScript and IndexedDB enabled. The 
 1. **iPhone, iPad or iPad mini** — Open [Featherdeck](https://ashkuhlmann.github.io/Featherdeck/) in Safari. Tap **Share → Add to Home Screen**. If offered, turn on **Open as Web App**, then tap **Add**. On other devices, use the browser’s install option or bookmark the page.
 2. Open the app online and wait for **Ready offline** before disconnecting. When offline caching is unavailable, keep using the browser online. Use the same browser profile or Home Screen icon each time. Before switching, download a backup. Installed apps and browser tabs can keep separate libraries.
 3. Try a starter deck or choose **New deck** and **Add card**. Use the three dots for deck actions. **Settings → Remove unused sample decks** removes only matching example decks without reviews.
-4. Recall the answer, reveal it, then choose Again for a missed answer, Hard for difficult recall, Good for normal recall or Easy for effortless recall. Use Undo for the last rating in a session.
+4. Recall the answer, reveal it, then choose Again for a missed answer, Hard for difficult recall, Good for normal recall or Easy for effortless recall. Use Undo for the latest rating before it syncs.
 
-**Moving between devices** — Cards stay on the device where you created them. For a one-time move, download a backup and restore it on the other device. For regular switching, use [manual sync](#optional-manual-sync) after studying and before starting elsewhere. An app update alone does not transfer cards.
+**Moving between devices** — Cards stay on the device where you created them. For a one-time move, download a backup and restore it on the other device. For ongoing updates, [connect each device](#sync-across-devices) once. Installing the app alone does not connect a device.
 
 **Updates** — Finish your current review, then tap **Update available** at the bottom of the page while online. Reopen the app and check **History**. If the old interface remains, close any other Featherdeck windows and reload. Keep your site data.
 
@@ -51,16 +51,32 @@ No sign-in is required to study. Cards, media, settings and review history live 
 
 There is one automatic recovery slot. A later deletion, edit that removes cards, restore or sync replacement can overwrite it. Keep a separate downloaded copy. A file restore clears the saved sync point. If GitHub still holds a related collection, the app pauses instead of guessing which edits to keep.
 
-### Optional manual sync
+### Sync across devices
 
-This deployment targets the owner's private GitHub repository `AshKuhlmann/Featherdeck-data`. Forks should change that path in docs/app.js. **Never put tokens or deck backups in this public repository.**
+Cards, images and reviews always save on the current device first. With automatic sync enabled, the app checks the same private GitHub library when it opens, returns to the foreground, reconnects or saves changes. It also checks once a minute while active. The app can be closed or suspended by the operating system, so check for **Synced** before switching devices.
 
-1. [Create a fine-grained token](https://github.com/settings/personal-access-tokens/new) with an expiration, only the private Featherdeck-data repository selected, and Contents set to Read and write. Store it in a password manager. Paste it only into the app's Sync dialog. The app keeps it in memory until disconnect or reload.
-2. On your main device choose **Sync → Sync now**. Confirm the first upload. On a new device sync before adding cards to load the existing library. If both devices have already been used and their decks are independent, the app offers to combine them, including any duplicate starter decks.
-3. Tap **Sync now** after studying or when switching devices. The app compares both libraries against their last common GitHub file. It combines independent changes and replays concurrent ratings of the same card through FSRS in time order. Keep your device clocks accurate. The theme stays local. A network interruption can leave the upload complete but unconfirmed, so retry sync before making changes.
-4. If two devices edited the same card differently, sync pauses. Make a backup on each device. Reconcile the conflicting edits or use **Sync → Recovery options → Restore from GitHub** to explicitly replace this device's copy. **Settings → Recover** restores the most recent automatic local copy from before a replacement or deletion. This single recovery slot is overwritten by the next replacement. A file restore resets the sync connection to avoid treating an old backup as current.
+#### Connect once per device
 
-The app caps uploads at 95 MB of JSON. GitHub retains previous versions in commit history. The token only goes to the GitHub API. It is excluded from backups and local app storage.
+1. Start on the device with your existing cards. Download a backup first. On iPhone and iPad, open the Home Screen app if that is where you study.
+2. [Create a fine-grained GitHub token](https://github.com/settings/personal-access-tokens/new) with an expiration, repository access limited to **Featherdeck-data**, and **Contents** set to **Read and write**. Use one token per device so you can revoke access individually.
+3. Open **Sync** in Featherdeck and paste the token there. Leave **Sync automatically when online** checked. On a trusted device, tick **Remember this device** to reconnect after reopening the app. Otherwise the connection lasts until reload or disconnect.
+4. Tap **Sync now**. Confirm the first upload or check the incoming counts before accepting the existing library. A device with independent cards will offer to combine the collections. This can include duplicate starter decks.
+5. Repeat on each other device, using the same private repository. Connect before adding new cards on a fresh installation. A different browser or profile may need its own connection.
+
+#### What the sync status means
+
+| Status | What to do |
+| --- | --- |
+| **Synced** | The most recent check succeeded. Use **Sync now** to check again immediately. |
+| **Sync pending** or **Offline** | Keep studying. Changes stay on this device until a successful transfer. Reopen the app online to resume. |
+| **Sync paused** | Open **Sync** for details. Back up both devices before resolving a conflict. |
+| **Reconnect to sync** | Connect again after a reload without a remembered token, or after access expires. |
+
+Automatic sync waits while an editor is open. After a rating, you have at least 12 seconds in the study session to undo before automatic upload. Finishing a session requests an earlier sync. Shared ratings are permanent history. Independent edits merge, and concurrent ratings replay in time order. If both devices changed the same card differently, sync pauses. To deliberately replace one device’s copy, use **Sync → Recovery options → Restore from GitHub**. A file restore disconnects that device.
+
+**Privacy** — Remembering a device stores a wrapped token and its browser key separately from the library in IndexedDB. Other scripts on the same origin could use that access. Only enable it in a trusted profile. **Disconnect** forgets that browser’s connection without erasing cards. Revoke the token in GitHub if the device is lost. Tokens are excluded from library backups and uploads. GitHub retains previous library versions. The app caps sync uploads at 95 MB of JSON.
+
+This deployment targets the owner's private repository `AshKuhlmann/Featherdeck-data`. Forks must update the destination in `docs/remote.js` and the labels in `docs/app.js`. **Never put tokens or deck backups in the public app repository.**
 
 No analytics or third-party assets. GitHub Pages serves the app, and GitHub's API handles optional sync. Hosting providers receive normal web requests. Other sites on the same GitHub Pages origin share browser storage. Only host trusted projects there.
 

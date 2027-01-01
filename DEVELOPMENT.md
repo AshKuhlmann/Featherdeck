@@ -35,7 +35,7 @@ node tests/mobile.cjs
 
 On Linux CI, use `npx playwright install --with-deps chromium webkit firefox`. The [workflow](.github/workflows/test.yml) checks out full history. The upgrade fixture reads release `1fc34ad` with `git show`. A source ZIP or shallow checkout may lack it.
 
-- **Browser suite** runs isolated devices with a simulated GitHub API. It covers offline study, concurrent ratings, retries after interrupted writes, conflicting edits, private repository enforcement and recovery. Use the built-in test token only.
+- **Browser suite** runs isolated devices with a simulated GitHub API. It covers offline study, concurrent ratings, retries after interrupted writes, conflicting edits, private repository enforcement and recovery. It also runs a Mac, iPad and iPhone with independent storage, offline edits, interrupted uploads, reloads and disconnection. Use the built-in test token only.
 - **Device suite** checks desktop keyboard navigation in Chromium, WebKit and Firefox, and touch interactions in Chromium and WebKit. It rotates iPhone, iPad mini and iPad viewports while studying and editing, checks a 320 CSS pixel split view, and verifies persistence after reload.
 - **Mobile suite** covers the prior release upgrade, card entry, images, cloze, undo, 1,500-row import, storage failure, stale tabs, backup restoration, long review history and narrow layouts.
 - **Manual check** on a phone or tablet should include installing from the browser, opening in airplane mode, downloading a backup and restoring it in a fresh profile. A desktop emulator cannot verify the device’s file picker or installed-app storage behavior.
@@ -44,10 +44,11 @@ On Linux CI, use `npx playwright install --with-deps chromium webkit firefox`. T
 
 | File | Responsibility |
 | --- | --- |
-| `docs/app.js` | UI, editing, keyboard input, IndexedDB transactions and GitHub requests |
+| `docs/app.js` | UI, editing, keyboard input, IndexedDB transactions and sync scheduling |
 | `docs/study.js` | Local calendar windows, daily budgets, per-deck totals and review priority |
 | `docs/library.js` | Cloze syntax, backup validation and the fields shared between devices |
 | `docs/import.js` | Delimited text parsing, Anki directives and duplicate keys |
+| `docs/remote.js` | Scoped GitHub requests, device credential wrapping and library exchange |
 | `docs/merge.js` | Three-way merge and deterministic replay of concurrent reviews |
 | `docs/sw.js` | Versioned app cache, offline requests and explicit update activation |
 | `docs/fsrs.js` | Vendored scheduler. Keep its license alongside it. |
@@ -57,7 +58,15 @@ On Linux CI, use `npx playwright install --with-deps chromium webkit firefox`. T
 - A card ID matches its FSRS schedule ID. Numbered cloze siblings share a group and note content. A deleted sibling can be absent. Review history survives card deletion.
 - Check the stored revision inside the same read/write transaction that updates the library. Save a recovery checkpoint before removing cards or replacing a collection. Never retry a stale edit against a different library automatically.
 - A file restore validates schedules before confirmation and discards the old sync point. Sync uses the last common GitHub blob as its base. The event ID, time, card and grade identify a rating. Replay can recompute its schedule.
-- Keep credentials, personal exports and test libraries out of Git. To adapt sync for a fork, update the repository path and account labels in `docs/app.js` together. Verify the private repository check with simulated responses.
+- Keep credentials, personal exports and test libraries out of Git. To adapt sync for a fork, update the path in `docs/remote.js` and labels in `docs/app.js` together. Verify the private repository check with simulated responses.
+
+## Automatic sync
+
+The local snapshot and its pending flag commit together. An automatic exchange requires an existing sync SHA and an authorized connection. A fresh device, file restore or missing remote file never triggers an unsolicited replacement. When the remote SHA still matches and no changes are pending, a poll stops after the metadata requests.
+
+A network operation works on a snapshot outside the UI lock. Recheck the in-memory revision and the stored revision before sending a conditional write and before committing a response. Concurrent local changes invalidate that response. Only the final local write holds the UI lock. HTTP conflicts and temporary network failures retry with backoff. A merge dispute needs user review.
+
+A remembered credential lives under its own IndexedDB key. Keep that record out of the library, recovery slot, exports, repository, logs, caches and service worker. A non-exportable browser key does not isolate mutually untrusted apps on the same origin. The visible app handles transfers. There is no guaranteed background execution while the browser is closed.
 
 ## Releasing an offline update
 

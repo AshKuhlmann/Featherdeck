@@ -1,5 +1,5 @@
 import {
-  cloze, ordinals, parseBackup, parts, shared, validImage, validText,
+  cloze, ordinals, parseBackup, parts, validImage, validText,
 } from "./library.js";
 import { activity, plan } from "./study.js";
 import { notes, fingerprint } from "./import.js";
@@ -851,8 +851,15 @@ function importForm(id) {
     }
   };
 }
-let token = "", remembered = false, auto = false, paused = "",
-  retryDelay = 5000, syncTimer, transfer, undoUntil = 0;
+let token = "",
+  remembered = false,
+  auto = false,
+  paused = "",
+  retryDelay = 5000,
+  syncTimer,
+  transfer,
+  undoUntil = 0,
+  connectionGeneration = 0;
 const credentialStore = () => db.transaction("library").objectStore("library");
 
 function syncBadge() {
@@ -898,6 +905,7 @@ function syncDialog() {
 }
 
 function forgetConnection() {
+  connectionGeneration++;
   clearTimeout(syncTimer);
   transfer?.abort();
   transfer = null;
@@ -921,7 +929,13 @@ async function disconnect() {
 let channel;
 async function startSync() {
   if (typeof BroadcastChannel !== "undefined") {
-    channel = new BroadcastChannel("featherdeck-connection");
+    try {
+      channel = new BroadcastChannel("featherdeck-connection");
+    } catch {
+      // Some profiles disable cross-tab messaging but still allow local data.
+    }
+  }
+  if (channel) {
     channel.onmessage = () => {
       forgetConnection();
       showStatus();
@@ -940,10 +954,11 @@ async function startSync() {
   });
   if (!data.syncSha) return;
   try {
+    const generation = connectionGeneration;
     const saved = await request(credentialStore().get("credential"));
     if (!saved) return;
     const restored = await readToken(saved);
-    if (token || !data.syncSha || dialog.open || busy) return;
+    if (token || !data.syncSha || generation !== connectionGeneration || transfer) return;
     token = restored;
     remembered = true;
     auto = saved.auto;
@@ -990,18 +1005,26 @@ async function sync(downloadOnly, automatic = false) {
   const stale = Error("Local changes are still being saved.");
   const ensureCurrent = async () => {
     const latest = await request(credentialStore().get("revision"));
-    if (controller !== transfer || snapshot.rev !== data.rev ||
-        (automatic && (busy || dialog.open || document.hidden))) throw stale;
+    if (
+      controller !== transfer ||
+      snapshot.rev !== data.rev ||
+      (automatic && (busy || dialog.open || document.hidden))
+    ) throw stale;
     if (snapshot.rev !== latest)
       throw Error("Another tab saved changes. Reload this tab before syncing.");
   };
   let delay = 60000;
   showStatus();
   progress("Checking GitHub…");
-  if (form) $("#syncNow").disabled = true;
+  if (form) {
+    for (const field of form.elements) field.disabled = true;
+  }
   try {
-    const credential = automatic ? undefined :
-      remember ? { ...await rememberToken(access), auto: enable } : null;
+    const credential = automatic
+      ? undefined
+      : remember
+        ? { ...(await rememberToken(access)), auto: enable }
+        : null;
     const result = await exchange({
       data: snapshot, token: access, signal: controller.signal,
       downloadOnly, automatic, ensureCurrent, progress, engine,
@@ -1037,6 +1060,7 @@ async function sync(downloadOnly, automatic = false) {
       paused = "";
       scheduler = newEngine;
       if (!automatic) {
+        if ($("#token")) $("#token").value = "";
         navigate("Decks");
         toast("Synced · " + total(data.cards.length) + " · " + reviews(data.logs.length));
       } else if (changed) {
@@ -1077,7 +1101,9 @@ async function sync(downloadOnly, automatic = false) {
       transfer = null;
       scheduleSync(delay);
     }
-    if (form && $("#syncNow")) $("#syncNow").disabled = false;
+    if (form) {
+      for (const field of form.elements) field.disabled = false;
+    }
     showStatus();
   }
 }
@@ -1250,6 +1276,9 @@ async function guard(fn) {
     busy = false;
   }
 }
+dialog.onclose = () => {
+  if (!dialog.open && $("#token")) $("#token").value = "";
+};
 dialog.oncancel = (e) => {
   if (busy) e.preventDefault();
 };

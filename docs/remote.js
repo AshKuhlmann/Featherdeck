@@ -138,7 +138,12 @@ export async function exchange({
       const base = await read(data.syncSha);
       // Use the active retention setting for concurrent reviews.
       const target = next.ret === base.ret ? remote.ret : next.ret;
-      next = merge(base, next, remote, await engine(target));
+      const merged = merge(base, next, remote, await engine(target));
+      // Keep the remote field order when only the remote changed. A pure
+      // download should never generate a Git commit just to reorder keys.
+      if (JSON.stringify(next) === JSON.stringify(base) ||
+          JSON.stringify(next) === JSON.stringify(remote)) next = remote;
+      else next = merged;
     }
   } else if (
     !confirm(
