@@ -11,7 +11,7 @@ module.exports = async function speech(url) {
       p.on("console", msg => {
         if (msg.type() === "error") console.log("Voice diagnostic", msg.text().slice(0, 220));
       });
-      p.on("pageerror", err => console.log("Page diagnostic", err.message));
+      p.on("pageerror", err => console.log("Page diagnostic", err.stack?.slice(0, 480)));
       p.on("worker", w => w.on("close", () => console.log("Worker released")));
       p.setDefaultTimeout(15000);
       await p.goto(url);
@@ -25,8 +25,11 @@ module.exports = async function speech(url) {
           .observe(status, { childList: true, subtree: true });
       });
       await click("installVoice");
-      await p.waitForFunction(() => /ready offline|retry|unavailable|Tap play/.test(
-        document.querySelector("#voiceInfo").textContent), null, { timeout: 180000 });
+      await Promise.race([
+        p.waitForFunction(() => /ready offline|retry|unavailable|Tap play/.test(
+          document.querySelector("#voiceInfo").textContent), null, { timeout: 120000 }),
+        p.waitForEvent("pageerror", {timeout: 125000}).then((e) => { throw e; }),
+      ]);
       assert.match(await p.innerText("#voiceInfo"), /ready offline/);
       await click("close");
       await p.reload();

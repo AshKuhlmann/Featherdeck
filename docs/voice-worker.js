@@ -61,9 +61,14 @@ async function install(id) {
   }
 }
 async function script(name) {
-  return URL.createObjectURL(new Blob([await asset(name)], { type: "text/javascript" }));
+  // Emscripten resolves relative URLs against import.meta.url at startup.
+  // A blob URL cannot be a base URL. Restore the module's pinned origin
+  // after digest verification, while still supplying both WASM files locally.
+  const source = new TextDecoder().decode(await asset(name));
+  const code = source.replaceAll("import.meta.url", JSON.stringify(url(name)));
+  return URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
 }
-async function start() {
+async function start(id) {
   const entry = await script("ort.wasm.min.mjs");
   const glue = await script("ort-wasm-simd-threaded.mjs");
   try {
@@ -74,6 +79,7 @@ async function start() {
     setRuntime(ort);
     const sessions = [];
     for (const file of ["duration_predictor", "text_encoder", "vector_estimator", "vocoder"]) {
+      postMessage({ id, progress: "Loading " + file.replaceAll("_", " ") + "…" });
       const model = await asset(file + ".onnx");
       sessions.push(await ort.InferenceSession.create(model, {
         executionProviders: ["wasm"], enableCpuMemArena: false, enableMemPattern: false,
@@ -93,7 +99,7 @@ async function synthesize({ id, voice, segments, downloading, cacheName }) {
     await install(id);
     postMessage({ id, progress: "Starting the speech engine…" });
   }
-  if (!tts) await start();
+  if (!tts) await start(id);
   if (!styles.has(voice)) {
     const v = await json(voice + ".json");
     const tensor = (x) => new ort.Tensor("float32", new Float32Array(x.data.flat(Infinity)), x.dims);
@@ -114,7 +120,7 @@ self.onmessage = ({ data }) => {
   active = data.id;
   if (data.cancel) return;
   chain = chain.then(() => synthesize(data)).catch((error) => {
-    console.error("Speech engine:", error.name, error.message);
+    console.error("Speech engine:", error.name);
     postMessage({ id: data.id, error: data.downloading
       ? "Couldn’t prepare voices. Check storage and internet, then retry. Completed files are kept."
       : "Speech unavailable. Open Settings to verify voice files." });
