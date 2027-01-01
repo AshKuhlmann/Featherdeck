@@ -313,7 +313,8 @@ async function run(engine, url) {
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
   try {
     const url = process.argv[2] || "http://127.0.0.1:" + server.address().port + "/";
-    if (process.env.DEVICES_ONLY) await require("./devices.cjs")(url);
+    if (process.env.SPEECH_ONLY) await require("./voices.cjs")(url);
+    else if (process.env.DEVICES_ONLY) await require("./devices.cjs")(url);
     else for (const engine of [webkit, chromium]) await run(engine, url);
   } finally {
     server.close();

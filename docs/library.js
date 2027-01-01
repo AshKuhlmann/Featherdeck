@@ -89,6 +89,7 @@ function decode(text) {
         c.id === c.schedule.cardId &&
         str(c.image) &&
         validImage(c.image) &&
+        (c.voice == null || (str(c.voice) && c.voice.length <= 200)) &&
         str(c.front) &&
         str(c.back) &&
         validText(c) &&

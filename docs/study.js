@@ -1,5 +1,5 @@
 // Use local calendar boundaries, including days with a daylight-saving change.
-function midnight(time, offset = 0) {
+export function midnight(time, offset = 0) {
   const date = new Date(time);
   date.setHours(0, 0, 0, 0);
   date.setDate(date.getDate() + offset);

@@ -1,4 +1,5 @@
 import { parseBackup, shared } from "./library.js";
+import { compact, hydrate, unpack } from "./pack.js";
 import { merge } from "./merge.js";
 
 // Only wrap credentials when the user explicitly trusts this browser profile.
@@ -21,6 +22,11 @@ export async function readToken({ key, iv, ciphertext }) {
   if (!token.startsWith("github_pat_")) throw Error("Reconnect GitHub.");
   return token;
 }
+
+// Cache immutable source cards for this browser session only. No credentials
+// or mutable review state are retained here.
+const sources = new Map();
+export function forgetSources() { sources.clear(); }
 
 // Work on an isolated snapshot. Never write to IndexedDB or navigate the UI here.
 export async function exchange({
@@ -55,13 +61,33 @@ export async function exchange({
     }
     return res.json();
   }
-  async function read(sha) {
+  async function readBlob(sha) {
     if (!/^[0-9a-f]{40}$/.test(sha)) throw Error("Invalid library reference.");
     const blob = await api("/git/blobs/" + sha);
-    const bytes = Uint8Array.from(atob(blob.content), (c) => c.charCodeAt(0));
-    return shared(
-      parseBackup(new TextDecoder("utf-8", { fatal: true }).decode(bytes)),
-    );
+    const raw = atob(blob.content);
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  }
+  let source;
+  async function read(sha, latest = false) {
+    const text = await readBlob(sha);
+    const index = JSON.parse(text);
+    if (index.version !== 2) return shared(parseBackup(text));
+    if (!Array.isArray(index.packs) || !index.packs.length ||
+        new Set(index.packs).size !== index.packs.length)
+      throw Error("Invalid library index.");
+    const cards = [];
+    for (const ref of index.packs) {
+      if (!sources.has(ref)) {
+        progress("Downloading study material…");
+        const pack = JSON.parse(await readBlob(ref));
+        sources.set(ref, unpack(pack, await engine(index.ret)).cards);
+      }
+      for (const card of sources.get(ref)) cards.push(card);
+    }
+    if (latest) source = { refs: index.packs, cards };
+    return shared(parseBackup(JSON.stringify(hydrate(index, cards))));
   }
   if (automatic && (!data.syncSha || downloadOnly))
     throw Error("Connect this library manually before automatic sync.");
@@ -87,7 +113,7 @@ export async function exchange({
     remote;
   if (sha) {
     progress("Checking changes…");
-    remote = await read(sha);
+    remote = await read(sha, true);
     if (
       !downloadOnly &&
       !data.syncSha &&
@@ -163,7 +189,10 @@ export async function exchange({
   const changed = json !== JSON.stringify(shared(data));
   if (json !== JSON.stringify(remote)) {
     progress("Saving to GitHub…");
-    const bytes = new TextEncoder().encode(json);
+    const payload = source
+      ? JSON.stringify(compact(next, source.refs, source.cards))
+      : json;
+    const bytes = new TextEncoder().encode(payload);
     if (bytes.length > 95000000)
       throw Error("Library too large for GitHub sync. Use file backup.");
     let raw = "";

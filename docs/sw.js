@@ -1,4 +1,4 @@
-const version = "featherdeck-v1-7";
+const version = "featherdeck-v1-8";
 const files = [
   "./",
   "index.html",
@@ -9,6 +9,11 @@ const files = [
   "remote.js",
   "library.js",
   "study.js",
+  "stats.js",
+  "pack.js",
+  "speech.js",
+  "voice-worker.js",
+  "neural.js",
   "import.js",
   "fsrs.js",
   "192.png",
@@ -50,7 +55,7 @@ self.addEventListener("fetch", (e) => {
         ),
     );
 });
-// Wait for an explicit tap before interrupting any open study session.
+// The client requests activation only when it is safe to reload.
 self.addEventListener("message", (event) => {
   if (event.data === "activate") event.waitUntil(self.skipWaiting());
 });

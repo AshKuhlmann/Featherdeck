@@ -722,3 +722,58 @@ button:disabled {
   font-size: 13px;
   background: var(--hover);
 }
+
+/* Statistics use native progress controls and a compact calendar. */
+.stats-filters, .stats-grid, .metrics, .forecast, .heat, .distribution {
+  display: grid;
+  gap: 14px;
+}
+.stats-filters { grid-template-columns: minmax(0, 1fr) auto; }
+.stats-filters select { min-width: 0; width: 100%; }
+.stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 16px; font-variant-numeric: tabular-nums; }
+.stats-grid .panel { padding: 22px; }
+.stats-grid h3 { margin: 0 0 18px; font-size: 18px; }
+.metrics, .timeline { grid-column: 1 / -1; }
+.metrics { grid-template-columns: repeat(4, 1fr); background: var(--hero); }
+.metrics strong { display: block; font-size: 30px; color: var(--green); margin: 6px 0; }
+.stats-grid small { display: block; line-height: 1.45; }
+.stats-grid .panel > small { margin-top: 16px; }
+.distribution { grid-template-columns: 83px 1fr auto; align-items: center; font-size: 14px; margin-block: 12px; }
+.stats-grid progress { width: 100%; margin: 0; height: 8px; }
+.forecast { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; font-size: 13px; text-align: center; }
+.forecast progress { display: block; margin: 8px 0; }
+.heat { list-style: none; padding: 0; gap: 4px; grid-template-columns: repeat(30, 1fr); }
+.heat.days-7 { grid-template-columns: repeat(7, 1fr); }
+.heat li { height: 19px; background: var(--green); border-radius: 4px; position: relative; }
+.heat span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.heat [data-level="0"] { background: var(--line); }
+.heat [data-level="1"] { opacity: .4; }
+.heat [data-level="2"] { opacity: .6; }
+.heat [data-level="3"] { opacity: .8; }
+@media (min-width: 761px) and (max-width: 980px) {
+  nav { gap: 0; }
+  nav button { padding: 8px; }
+  nav svg { display: none; }
+}
+@media (max-width: 660px) {
+  .stats-grid { grid-template-columns: 1fr; gap: 10px; }
+  .stats-grid .panel { padding: 16px; }
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .heat { grid-template-columns: repeat(15, 1fr); }
+  .heat li { height: 14px; }
+}
+@media (max-width: 470px) {
+  nav svg { display: none; }
+  nav button { padding-inline: 6px; }
+  .forecast { font-size: 11px; }
+}
+.speech-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 18px;
+}
+.speech-controls button { font-size: 14px; padding: 8px 11px; }
+#speech:not(:empty) { display: block; margin-top: 8px; }
+dialog a { color: var(--green); }

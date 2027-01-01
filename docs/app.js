@@ -1,9 +1,12 @@
 import {
   cloze, ordinals, parseBackup, parts, validImage, validText,
 } from "./library.js";
+import { installed, speak, stopSpeech, removeSpeech } from "./speech.js";
+import { statistics } from "./stats.js";
 import { activity, plan } from "./study.js";
 import { notes, fingerprint } from "./import.js";
-import { exchange, readToken, rememberToken } from "./remote.js";
+import { additions, unpack } from "./pack.js";
+import { exchange, forgetSources, readToken, rememberToken } from "./remote.js";
 const $ = (q) => document.querySelector(q),
   main = $("main"),
   dialog = $("dialog");
@@ -12,6 +15,7 @@ const icons = {
   feather: "M3 21 16 8M6 18V11L14 3A5 5 0 0 1 21 10L18 13H13L15 16L13 18Z",
   Decks: "M2 7 12 2 22 7 12 12ZM2 12 12 17 22 12M2 17 12 22 22 17",
   Browse: "M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6",
+  Stats: "M3 3v18h18M8 16v-5m5 5V5m5 11V8",
   History: "M3 10a9 9 0 1 1 1 7M3 4v6h6M12 7v6l4 2",
   moon: "M21 15A10 10 0 0 1 9 3 10 10 0 1 0 21 15Z",
   sun: "M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2",
@@ -235,11 +239,12 @@ const heading = (title, action = "") =>
   `<div class="flex between"><h2>${esc(title)}</h2>${action}</div>`;
 const tile = (i) => `<span class="tile t${i}">${icon(shapes[i])}</span>`;
 function render() {
+  stopSpeech();
   document.documentElement.classList.toggle("dark", data.dark);
   $("header").innerHTML =
     btn("Decks", icon("feather") + "Featherdeck", "brand") +
     "<nav>" +
-    ["Decks", "Browse", "History"]
+    ["Decks", "Browse", "Stats", "History"]
       .map((k) => btn(k, icon(k) + k, page === k ? "active" : ""))
       .join("") +
     '</nav><div class="flex">' +
@@ -252,6 +257,7 @@ function render() {
   if (page === "Decks") home();
   if (page === "Browse") browse();
   if (page === "History") historyView();
+  if (page === "Stats") dashboard();
   if (page === "Study") study();
   else scheduleRefresh();
 }
@@ -497,6 +503,7 @@ function editor(id, c) {
           back: v.back,
           kind: v.kind,
           image,
+          voice: c.back === v.back && v.kind === "Basic" ? c.voice : undefined,
           group: v.kind === "Cloze" ? c.group : undefined,
           ordinal: undefined,
         });
@@ -519,6 +526,55 @@ function editor(id, c) {
     $("#optional").hidden = $("#hint").hidden = kind.value === "Basic";
   };
   kind.onchange();
+}
+let period = 30;
+function dashboard() {
+  const s = statistics(data, filter, period);
+  const number = (v) => v.toLocaleString();
+  const bars = (labels, values) => labels.map((label, i) =>
+    `<div class="distribution"><span>${label}</span>
+      <progress max="${Math.max(1, ...values)}" value="${values[i]}" aria-label="${label}"></progress>
+      <b>${number(values[i])}</b></div>`,
+  ).join("");
+  const metric = (value, label, detail) =>
+    `<div><small>${label}</small><strong>${value}</strong><small>${detail}</small></div>`;
+  const recall = s.attempts ? Math.round(100 * s.recalled / s.attempts) + "%" : "—";
+  const peak = Math.max(1, ...s.calendar.map((d) => d.count));
+  const daily = s.calendar.map(({ date, count }) => {
+    const label = esc(date.toLocaleDateString([], { month: "short", day: "numeric" })) + " · " + reviews(count);
+    return `<li title="${label}" data-level="${Math.ceil(count * 4 / peak)}"><span>${label}</span></li>`;
+  }).join("");
+  const max = Math.max(1, ...s.week.map((day) => day.count));
+  main.innerHTML = heading("Statistics") +
+    `<div class="stats-filters"><select id="scope" aria-label="Statistics deck"><option value="">All decks</option>${choices(filter)}</select>
+      <select id="period" aria-label="Review period">${[7, 30, 90].map((n) =>
+        `<option value="${n}" ${n === period ? "selected" : ""}>${n} days</option>`).join("")}</select></div>
+    <div class="stats-grid">
+      <section class="panel metrics">
+        ${metric(number(s.today), "Ratings today", s.newToday + " first seen")}
+        ${metric(s.streak, "Day streak", s.active + " of " + period + " days active")}
+        ${metric(recall, "Recall", s.recalled + " of " + s.attempts + " reviews")}
+        ${metric(number(s.due), "Due now", "Before daily limits")}
+      </section>
+      <section class="panel timeline">
+        <h3>${reviews(s.total)} in ${period} days</h3>
+        <ol class="heat days-${period}">${daily}</ol>
+        <small>${s.total ? "Oldest to newest · Darker cells mean more ratings." : "Rate a card to start your activity calendar."}</small>
+      </section>
+      <section class="panel"><h3>Card stages</h3>
+        ${bars(["New", "Learning", "Relearning", "Young", "Mature"], s.states)}
+        <small>Mature cards have an interval of at least 21 days.</small></section>
+      <section class="panel"><h3>Answer buttons</h3>
+        ${bars(names.slice(1), s.grades)}
+        <small>Recall counts Hard, Good and Easy on cards in review. Learning steps are excluded.</small></section>
+      <section class="panel timeline"><h3>Next 7 days</h3>
+        <div class="forecast">${s.week.map(({ date, count }, i) =>
+          `<div><b>${number(count)}</b><progress max="${max}" value="${count}" aria-label="${esc(day(date))}"></progress>
+          ${i ? esc(date.toLocaleDateString([], { weekday: "short" })) : "Today"}</div>`).join("")}</div>
+        <small>Next scheduled appearance of each studied card. Today includes overdue cards.</small></section>
+    </div>`;
+  $("#scope").onchange = (e) => { filter = e.target.value; dashboard(); $("#scope").focus(); };
+  $("#period").onchange = (e) => { period = +e.target.value; dashboard(); $("#period").focus(); };
 }
 function activityPanel() {
   const { week, today, introduced } = activity(data.logs);
@@ -577,11 +633,12 @@ function interval(ms) {
       ? Math.round(m / 60) + " hr"
       : Math.round(m / 1440) + " d";
 }
-let sessionStart = 0;
+let sessionStart = 0, voiceOffset = 0;
 function study() {
+  stopSpeech();
   const { queue, upcoming } = plan(data);
   const q = queue(filter, current);
-  if (current !== q[0]) shown = false;
+  if (current !== q[0]) { shown = false; voiceOffset = 0; }
   current = q[0];
   scheduleRefresh();
   const completed = Math.max(0, data.logs.length - sessionStart);
@@ -614,8 +671,12 @@ function study() {
     front = esc(c.front);
   main.innerHTML += `<section class="panel study"><div class="eyebrow">${esc(deck(c.deck).name)}</div>
  <div class="text">${c.kind === "Basic" ? front : renderCloze(c)}</div>
+
  ${c.image ? '<img src="' + c.image + '" alt="Card illustration">' : ""}
- ${shown && c.back ? '<hr><div class="text">' + esc(c.back) + "</div>" : ""}</section>`;
+ ${shown && c.back ? '<hr><div class="text">' + esc(c.back) + "</div>" : ""}
+ <div class="speech-controls">${btn("readFront", c.voice ? "Play Korean" : "Read front")}${shown ? btn("readBack", "Read back") : ""}
+ ${installed() ? btn("voiceNext", "Next voice", "plain") + btn("voiceStop", "Stop", "plain") : ""}</div>
+ <small id="speech" role="status"></small></section>`;
   if (!shown)
     main.innerHTML +=
       '<div class="study-actions">' +
@@ -643,6 +704,7 @@ function study() {
 }
 async function rate(grade) {
   if (!shown || !current) return;
+  stopSpeech();
   const now = new Date(),
     before = current.schedule,
     r = scheduler.review({ card: before, grade, now });
@@ -692,6 +754,7 @@ function settings() {
   form(
     "Settings",
     appearance() +
+      btn("voices", "Read aloud · " + (installed() ? "Manage voices" : "Get free voices"), "full") +
       num("ret", "FSRS target retention (%)", 70, 99) +
       num("newLimit", "New cards per day", 0, 99999) +
       num("limit", "Total ratings per day", 0, 99999) +
@@ -787,22 +850,24 @@ async function restore(text) {
 function importForm(id) {
   if (!data.decks.length) return deckForm("");
   let selected,
+    pack, addedDecks,
     entries,
     readNumber = 0;
   form(
     "Import cards",
     '<label>Deck<select name="deck">' +
       choices(id) +
-      '</select></label><p>Choose a CSV, TSV or Anki text export. Use Front, Back and optionally Type. Images and scheduling aren’t included.</p><label>Card file<input name="file" required type="file" accept=".csv,.tsv,.txt,text/csv,text/plain,text/tab-separated-values"></label><div id="preview" aria-live="polite"></div>',
+      '</select></label><p>Choose a CSV, TSV or Anki text export with Front, Back and optionally Type. A Featherdeck JSON pack uses its own decks and keeps existing progress.</p><label>Card file<input name="file" required type="file" accept=".csv,.tsv,.txt,.json,application/json,text/csv,text/plain,text/tab-separated-values"></label><div id="preview" aria-live="polite"></div>',
     "Import cards",
     (v) => {
       update();
       if (!selected?.length) throw Error("Preview your file first.");
-      const items = selected.flatMap((n) =>
+      const items = pack ? selected : selected.flatMap((n) =>
         expand(card(v.deck, n.front, n.back, n.kind)),
       );
+      if (pack) data.decks.push(...addedDecks);
       data.cards = data.cards.concat(items);
-      filter = v.deck;
+      filter = pack ? "" : v.deck;
       page = "Browse";
       query = "";
       return { message: total(items.length) + " imported" };
@@ -815,16 +880,20 @@ function importForm(id) {
   submit.disabled = true;
   function update() {
     if (!entries) return;
-    const seen = new Set(
+    const seen = new Set(pack ? [] :
       data.cards.filter((c) => c.deck === dest.value).map(fingerprint),
     );
-    selected = entries.filter((n) => {
+    if (pack) {
+      const additionsOnly = additions(data, pack);
+      selected = additionsOnly.cards;
+      addedDecks = additionsOnly.decks;
+    } else selected = entries.filter((n) => {
       const key = fingerprint(n);
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
     });
-    const count = selected.reduce(
+    const count = pack ? selected.length : selected.reduce(
       (sum, n) => sum + (n.kind === "Basic" ? 1 : ordinals(n).length),
       0,
     );
@@ -833,6 +902,7 @@ function importForm(id) {
       ? "Import " + total(count)
       : "Nothing new to import";
     preview.innerHTML =
+      (pack ? "<p>" + addedDecks.length + " new decks · Existing edits and schedules kept</p>" : "") +
       "<p>" +
       total(count) +
       " to add · " +
@@ -855,7 +925,8 @@ function importForm(id) {
   dest.onchange = update;
   file.onchange = async () => {
     const ticket = ++readNumber;
-    entries = selected = null;
+    entries = selected = pack = null;
+    dest.disabled = false;
     submit.disabled = true;
     preview.textContent = "Reading file…";
     try {
@@ -868,6 +939,13 @@ function importForm(id) {
         await input.arrayBuffer(),
       );
       if (ticket !== readNumber) return;
+      if (/\.json$/i.test(input.name)) {
+        pack = unpack(JSON.parse(text), scheduler);
+        entries = pack.cards;
+        dest.disabled = true;
+        update();
+        return;
+      }
       const parsed = notes(text);
       const bad = parsed.findIndex((c) => !validText(c));
       if (bad >= 0)
@@ -937,6 +1015,7 @@ function syncDialog() {
 }
 
 function forgetConnection() {
+  forgetSources();
   connectionGeneration++;
   clearTimeout(syncTimer);
   transfer?.abort();
@@ -1133,6 +1212,7 @@ async function sync(downloadOnly, automatic = false) {
     if (controller === transfer) {
       transfer = null;
       scheduleSync(delay);
+      tryUpdate();
     }
     if (form) {
       for (const field of form.elements) field.disabled = false;
@@ -1141,6 +1221,22 @@ async function sync(downloadOnly, automatic = false) {
   }
 }
 
+function voiceDialog() {
+  modal("Read aloud", `<p>Six neural voices for English and Korean. The narrator changes after each rating. Use Next voice to switch sooner.</p>
+    <p>Download about 415 MB once per device over Wi-Fi. Speech runs here with no account or usage fees. Card text stays on this device during narration.</p>
+    <p>Uses <a href="https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE" target="_blank" rel="noopener">Supertonic 3 · OpenRAIL-M</a>. Generated speech is synthetic. Model files come from Hugging Face and the runtime from jsDelivr.</p>
+    ${btn("installVoice", installed() ? "Verify voices and play sample" : "Download voices and play sample", "primary full")}
+    ${btn("clearVoice", "Remove voice files", "plain full")}
+    <p id="voiceInfo" role="status"></p>`);
+}
+let lastSide = false;
+function readSide(answer) {
+  if (!current) return;
+  if (!installed()) return voiceDialog();
+  lastSide = answer;
+  const status = $("#speech");
+  speak(current, answer, voiceOffset, (message) => { status.textContent = message; });
+}
 function navigate(p, id = "") {
   $("output").hidden = true;
   window.scrollTo(0, 0);
@@ -1160,13 +1256,41 @@ async function action(a, id) {
       location.reload();
       return;
     case "update":
+      if (page !== "Decks") return toast("Return to Decks to finish updating.");
       if (registration?.waiting) {
         updating = true;
         registration.waiting.postMessage("activate");
       } else location.reload();
       return;
+    case "voices":
+      return voiceDialog();
+    case "installVoice": {
+      const status = $("#voiceInfo");
+      return speak({ id: "sample", front: "Welcome to Featherdeck.\n함께 공부해요.", kind: "Basic", schedule: { reps: 0 } },
+        false, 0, (msg) => {
+          status.textContent = msg;
+          if (msg.includes("ready offline") && page === "Study") study();
+        }, true);
+    }
+    case "clearVoice":
+      await removeSpeech();
+      $("#voiceInfo").textContent = "Voice files removed. Cards and reviews are unchanged.";
+      if (page === "Study") study();
+      return;
+    case "readFront":
+      return readSide(false);
+    case "readBack":
+      return readSide(true);
+    case "voiceNext":
+      voiceOffset++;
+      return readSide(shown && lastSide);
+    case "voiceStop":
+      stopSpeech();
+      $("#speech").textContent = "";
+      return;
     case "Decks":
     case "Browse":
+    case "Stats":
     case "History":
       return navigate(a);
     case "close":
@@ -1307,6 +1431,7 @@ async function guard(fn) {
     fail(err);
   } finally {
     busy = false;
+    tryUpdate();
   }
 }
 dialog.onclose = () => {
@@ -1340,10 +1465,37 @@ document.onkeydown = (e) => {
   else if (page === "Study" && k === "z") guard(() => action("undo"));
   else if (k === "a" && page !== "Study") editor(filter);
   else if (k === "b") navigate("Browse");
+  else if (k === "s" && page !== "Study") navigate("Stats");
   else if (k === "d") navigate("Decks");
 };
-let registration,
-  updating = false;
+let registration, updateTimer, lastCheck = 0,
+  updating = false, reloadDue = false;
+
+function safeToUpdate() {
+  return page === "Decks" && !dialog.open && !document.hidden &&
+    !transfer && !busy && !document.querySelector("input:focus, textarea:focus");
+}
+// A complete new cache can wait. Never replace an open note or a live review.
+function tryUpdate() {
+  if (!safeToUpdate()) return;
+  if (reloadDue) return location.reload();
+  if (updating || !registration?.waiting) return;
+  clearTimeout(updateTimer);
+  updateTimer = setTimeout(() => {
+    if (!safeToUpdate() || !registration?.waiting) return;
+    updating = true;
+    registration.waiting.postMessage("activate");
+    setTimeout(() => { updating = false; }, 15000);
+  }, 600);
+}
+function checkForUpdate(force = false) {
+  if (!registration || document.hidden || !navigator.onLine) return;
+  tryUpdate();
+  if (registration.waiting || registration.installing ||
+      (!force && Date.now() - lastCheck < 60000)) return;
+  lastCheck = Date.now();
+  registration.update().catch(() => { lastCheck = 0; });
+}
 function showStatus() {
   const offline = ready
     ? "Saved on device · Ready offline"
@@ -1362,15 +1514,25 @@ async function checkOffline() {
   function watch() {
     const worker = registration.installing;
     worker?.addEventListener("statechange", () => {
-      if (worker.state === "installed") setTimeout(showStatus, 100);
+      if (worker.state === "installed") setTimeout(() => {
+        showStatus();
+        tryUpdate();
+      }, 100);
     });
   }
   registration.addEventListener("updatefound", watch);
   watch();
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (updating) location.reload();
+    if (!updating) return;
+    reloadDue = true;
+    tryUpdate();
   });
   await navigator.serviceWorker.ready;
+  window.addEventListener("online", () => checkForUpdate(true));
+  window.addEventListener("pageshow", () => checkForUpdate());
+  document.addEventListener("visibilitychange", () => checkForUpdate());
+  dialog.addEventListener("close", tryUpdate);
+  checkForUpdate(true);
   const keys = await caches.keys();
   const active = keys.filter((k) => k.startsWith("featherdeck-v1-"));
   ready = (
@@ -1390,6 +1552,11 @@ async function checkOffline() {
               "import.js",
               "library.js",
               "study.js",
+              "pack.js",
+              "speech.js",
+              "voice-worker.js",
+              "neural.js",
+              "stats.js",
             ].map((file) => cache.match(file)),
           )
         ).every(Boolean);
@@ -1404,7 +1571,7 @@ let refreshTimer, refreshAt = Infinity;
 function scheduleRefresh() {
   clearTimeout(refreshTimer);
   refreshAt = Infinity;
-  if (page !== "Decks" && !(page === "Study" && !current)) return;
+  if (page !== "Decks" && page !== "Stats" && !(page === "Study" && !current)) return;
   const now = Date.now(), midnight = new Date(now);
   midnight.setHours(24, 0, 0, 0);
   refreshAt = +midnight;
@@ -1439,8 +1606,12 @@ async function init() {
   data = await request(
     db.transaction("library").objectStore("library").get("data"),
   );
+  // Refuse unsupported storage or a missing record instead of reseeding over it.
+  if (data && data.version !== 1) throw Error("This library needs a newer app.");
   scheduler = await engine(data?.ret || 90);
   if (!data) {
+    if (await request(db.transaction("library").objectStore("library").get("revision")))
+      throw Error("Library record missing. Your recovery slot was preserved.");
     seed();
     await save();
   }
