@@ -60,6 +60,12 @@ On Linux CI, use `npx playwright install --with-deps chromium webkit firefox`. T
 - A file restore validates schedules before confirmation and discards the old sync point. Sync uses the last common GitHub blob as its base. The event ID, time, card and grade identify a rating. Replay can recompute its schedule.
 - Keep credentials, personal exports and test libraries out of Git. To adapt sync for a fork, update the path in `docs/remote.js` and labels in `docs/app.js` together. Verify the private repository check with simulated responses.
 
+## Appearance and idle work
+
+Keep new looks scoped to the root `data-look` attribute in `docs/themes.css`. Only the chosen look name goes into `featherdeck-appearance` in local storage. The picker applies changes without rewriting the library. No animation loop, remote fonts or additional image files are needed. The device suite checks all looks, persistence and dark-mode study. To capture sample screens locally, create an empty directory and run `SHOTS=/path/to/directory DEVICES_ONLY=1 node tests/mobile.cjs`.
+
+The scheduler sets a single timeout for the next calendar boundary, due time or backup reminder on idle study and deck screens. Hidden pages defer rendering. Sync polling checks file metadata before cloning the library.
+
 ## Automatic sync
 
 The local snapshot and its pending flag commit together. An automatic exchange requires an existing sync SHA and an authorized connection. A fresh device, file restore or missing remote file never triggers an unsolicited replacement. When the remote SHA still matches and no changes are pending, a poll stops after the metadata requests.

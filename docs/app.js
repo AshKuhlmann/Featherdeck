@@ -244,7 +244,7 @@ function render() {
       .join("") +
     '</nav><div class="flex">' +
     tool("sync", "sync", "Sync") +
-    tool("theme", data.dark ? "sun" : "moon", "Toggle theme") +
+    tool("theme", data.dark ? "sun" : "moon", "Toggle light or dark mode") +
     tool("settings", "Settings", "Settings and backups") +
     "</div>";
   $("nav .active")?.setAttribute("aria-current", "page");
@@ -253,6 +253,7 @@ function render() {
   if (page === "Browse") browse();
   if (page === "History") historyView();
   if (page === "Study") study();
+  else scheduleRefresh();
 }
 function nextReview({ next, limited, now }) {
   if (limited) return "Daily limit reached · Resets at midnight";
@@ -582,6 +583,7 @@ function study() {
   const q = queue(filter, current);
   if (current !== q[0]) shown = false;
   current = q[0];
+  scheduleRefresh();
   const completed = Math.max(0, data.logs.length - sessionStart);
   const fresh = q.filter((c) => !c.schedule.reps).length,
     review = q.filter((c) => c.schedule.state === 2).length;
@@ -663,12 +665,34 @@ async function rate(grade) {
   current = null;
   study();
 }
+// Appearance is device-local, independent of the library and the light/dark switch.
+const looks = { default: "Default", minimal: "Minimal", classic: "Classic" };
+const lookKey = "featherdeck-appearance";
+function applyLook(value) {
+  const look = Object.hasOwn(looks, value) ? value : "default";
+  document.documentElement.dataset.look = look;
+  $("meta[name=theme-color]").content = {
+    default: "#185d49", minimal: "#263e38", classic: "#724125",
+  }[look];
+}
+function appearance() {
+  const chosen = document.documentElement.dataset.look;
+  return `<fieldset class="appearance"><legend>Appearance</legend>
+    <div class="looks">${Object.entries(looks).map(([key, label]) =>
+      `<label class="look-choice">
+        <input type="radio" name="look" value="${key}" ${chosen === key ? "checked" : ""}>
+        <span aria-hidden="true" class="swatch swatch-${key}">${icon("feather")}</span>
+        <span>${label}</span></label>`,
+    ).join("")}</div>
+    <small id="look-note">Applies immediately on this device.</small></fieldset>`;
+}
 function settings() {
   const num = (key, label, min, max) =>
     `<label>${label}<input type="number" name="${key}" min="${min}" max="${max}" value="${data[key]}" required></label>`;
   form(
     "Settings",
-    num("ret", "FSRS target retention (%)", 70, 99) +
+    appearance() +
+      num("ret", "FSRS target retention (%)", 70, 99) +
       num("newLimit", "New cards per day", 0, 99999) +
       num("limit", "Total ratings per day", 0, 99999) +
       num("remind", "Backup reminder in days (0 disables)", 0, 365) +
@@ -695,6 +719,14 @@ function settings() {
       scheduler = next;
     },
   );
+  $(".appearance").onchange = (e) => {
+    applyLook(e.target.value);
+    try {
+      localStorage.setItem(lookKey, e.target.value);
+    } catch {
+      $("#look-note").textContent = "This browser can only keep this look until you reload.";
+    }
+  };
   $("#restore").onchange = (e) =>
     guard(async () => {
       const file = e.target.files[0];
@@ -1001,7 +1033,8 @@ async function sync(downloadOnly, automatic = false) {
   const controller = new AbortController();
   transfer = controller;
   const timeout = setTimeout(() => controller.abort(), 60000);
-  const snapshot = structuredClone(data);
+  // Clone the full library only if the GitHub file actually needs exchanging.
+  const snapshot = { ...data };
   const stale = Error("Local changes are still being saved.");
   const ensureCurrent = async () => {
     const latest = await request(credentialStore().get("revision"));
@@ -1350,6 +1383,7 @@ async function checkOffline() {
               "./",
               "app.js",
               "style.css",
+              "themes.css",
               "fsrs.js",
               "merge.js",
               "remote.js",
@@ -1364,12 +1398,41 @@ async function checkOffline() {
   ).some(Boolean);
   showStatus();
 }
+// Wake only at the next due card, reminder or local midnight. While hidden
+// or editing, defer the refresh until the user returns.
+let refreshTimer, refreshAt = Infinity;
+function scheduleRefresh() {
+  clearTimeout(refreshTimer);
+  refreshAt = Infinity;
+  if (page !== "Decks" && !(page === "Study" && !current)) return;
+  const now = Date.now(), midnight = new Date(now);
+  midnight.setHours(24, 0, 0, 0);
+  refreshAt = +midnight;
+  for (const card of data.cards) {
+    const due = +card.schedule.dueAt;
+    if (due > now && due < refreshAt) refreshAt = due;
+  }
+  const reminder = data.backup + 86400000 * data.remind;
+  if (data.remind && reminder > now) refreshAt = Math.min(refreshAt, reminder);
+  refreshTimer = setTimeout(refreshIfDue, refreshAt - now + 50);
+}
+function refreshIfDue() {
+  if (document.hidden || dialog.open || Date.now() < refreshAt) return;
+  if (busy) {
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(refreshIfDue, 1000);
+  } else render();
+}
+
 async function init() {
   if (window.isSecureContext === false) {
     main.innerHTML = '<section class="panel study"><h2>Open over HTTPS</h2>' +
       "<p>Use a secure connection or localhost to open your library.</p></section>";
     return;
   }
+  let look = "default";
+  try { look = localStorage.getItem(lookKey) || look; } catch {}
+  applyLook(look);
   const r = indexedDB.open("featherdeck-v1", 1);
   r.onupgradeneeded = () => r.result.createObjectStore("library");
   db = await request(r);
@@ -1381,14 +1444,8 @@ async function init() {
     seed();
     await save();
   }
-  setInterval(() => {
-    if (
-      !busy &&
-      !dialog.open &&
-      (page === "Decks" || (page === "Study" && !current))
-    )
-      render();
-  }, 30000);
+  document.addEventListener("visibilitychange", refreshIfDue);
+  dialog.addEventListener("close", refreshIfDue);
   render();
   startSync().catch(() => {
     paused = "Reconnect in Sync to resume automatic updates.";

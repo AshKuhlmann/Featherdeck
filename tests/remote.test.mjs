@@ -68,9 +68,9 @@ test("a newer local revision blocks an outgoing stale request", async (t) => {
   let checks = 0;
   await assert.rejects(exchange(options({
     data: { ...base, limit: 20, pending: true, syncSha: sha },
-    ensureCurrent() { if (++checks === 2) throw Error("changed locally"); },
+    ensureCurrent() { if (++checks === 3) throw Error("changed locally"); },
   })), /changed locally/);
-  assert.equal(checks, 2);
+  assert.equal(checks, 3);
   assert.ok(calls.every(({ init }) => init.method === "GET"));
 });
 

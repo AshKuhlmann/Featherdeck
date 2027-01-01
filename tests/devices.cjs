@@ -23,6 +23,43 @@ async function checkSize(page, label) {
     label + " " + JSON.stringify(layout));
 }
 
+async function appearance(page, device, touchMode) {
+  const hit = async (selector) => {
+    const target = page.locator(selector).first();
+    if (touchMode) await target.tap();
+    else await target.click();
+  };
+  const root = page.locator("html");
+  assert.equal(await root.getAttribute("data-look"), "default");
+  for (const look of ["minimal", "classic", "default"]) {
+    await hit("[data-action=settings]");
+    await hit(`.look-choice:has([value="${look}"])`);
+    assert.equal(await root.getAttribute("data-look"), look);
+    await checkSize(page, device + " " + look + " settings");
+    await hit("[data-action=close]");
+    await page.reload();
+    await page.locator(".hero").waitFor();
+    assert.equal(await root.getAttribute("data-look"), look);
+    await checkSize(page, device + " " + look);
+    if (look === "minimal") {
+      assert.equal(await page.locator(".hero").evaluate((el) =>
+        getComputedStyle(el).backgroundImage), "none");
+    }
+    if (process.env.SHOTS)
+      await page.screenshot({ path: process.env.SHOTS + "/" + device + "-" + look + ".png" });
+    await hit("[data-action=theme]");
+    await page.locator("html.dark").waitFor();
+    assert.equal(await root.getAttribute("data-look"), look);
+    await hit(".hero [data-action=study]");
+    await hit("[data-action=show]");
+    await checkSize(page, device + " " + look + " dark ratings");
+    await hit("[data-action=Decks]");
+    await hit("[data-action=theme]");
+    await page.locator("html:not(.dark)").waitFor();
+  }
+  console.log(device, "theme switching, persistence and dark study passed");
+}
+
 async function touch(browser, url, name, profile, width, height) {
   const context = await browser.newContext({
     ...devices[profile], viewport: { width, height }, hasTouch: true, isMobile: true,
@@ -43,6 +80,13 @@ async function touch(browser, url, name, profile, width, height) {
     await p.goto(url);
     await p.locator("body > footer").filter({ hasText: "Ready offline" }).waitFor();
     await checkSize(p, name + " home");
+    if (name === "iPhone") {
+      await resize(320, 660);
+      await appearance(p, browser.browserType().name() + "-phone", true);
+      await resize(width, height);
+    } else if (name === "iPad mini") {
+      await appearance(p, browser.browserType().name() + "-mini", true);
+    }
     await tap("study");
     await button("show").waitFor();
     const question = await p.innerText(".study .text");
@@ -100,6 +144,7 @@ async function desktop(browser, url) {
     await page.goto(url);
     await page.locator(".hero [data-action=study]").waitFor();
     await checkSize(page, "desktop");
+    await appearance(page, browser.browserType().name() + "-desktop", false);
     await page.locator(".hero [data-action=study]").click();
     await page.keyboard.press("Space");
     await page.locator(".ratings").waitFor();

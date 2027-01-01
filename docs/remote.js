@@ -81,6 +81,8 @@ export async function exchange({
   // A successful save marks the local copy dirty in the same transaction.
   // An idle check can stop at the SHA without downloading the library.
   if (automatic && sha === data.syncSha && data.pending === false) return null;
+  await ensureCurrent();
+  data = structuredClone(data);
   let next = shared(data),
     remote;
   if (sha) {

@@ -23,6 +23,16 @@ The bundled [ts-fsrs 6.0.1](https://www.npmjs.com/package/ts-fsrs/v/6.0.1) sched
 
 **Keys** — Space reveals, 1–4 rate, Z undoes, D opens decks, B opens Browse, A adds a card outside study.
 
+## Appearance
+
+Choose a look in **Settings → Appearance**. The change applies immediately and stays in the current browser profile. The sun or moon in the toolbar toggles light and dark mode separately.
+
+- **Default** keeps the illustrated hills and colorful deck icons.
+- **Minimal** uses plain surfaces, fine rules and a single accent. It removes the landscape, shadows and dialog blur.
+- **Classic** pairs a stitched leather toolbar with ruled index cards and glossy buttons.
+
+All three work offline. A phone, tablet and Mac can use different looks while sharing the same decks.
+
 ## Cards and imports
 
 Use plain text with an optional front image (PNG, JPEG, WebP, GIF). Use double braces like `The sky is {{blue}}` or numbered clozes like `{{c1::Mercury}} is closest to the {{c2::Sun::star}}`. Each distinct number creates a card. Editing a numbered note updates siblings. Deleting a card retains review history. If an edit removes a numbered card, **Settings → Recover** can bring back the library from immediately before the edit. This replaces any changes you made since then.

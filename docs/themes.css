@@ -1,0 +1,311 @@
+/* The swatches are native radio labels. No thumbnails or font files. */
+.appearance {
+  min-width: 0;
+  padding: 0 0 16px;
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+}
+.appearance legend {
+  padding: 0;
+  font-weight: 600;
+}
+.looks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin: 10px 0 6px;
+}
+.look-choice {
+  position: relative;
+  display: grid;
+  text-align: center;
+  font-size: 13px;
+  gap: 5px;
+  padding: 4px 4px 7px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.look-choice:has(:checked) {
+  box-shadow: 0 0 0 1px var(--green);
+  border-color: var(--green);
+  color: var(--green);
+}
+.look-choice input {
+  position: absolute;
+  z-index: 1;
+  right: 8px;
+  top: 8px;
+  margin: 0;
+  padding: 0;
+  width: 15px;
+  height: 15px;
+  min-height: 0;
+  appearance: auto;
+  accent-color: #216650;
+}
+.swatch {
+  display: grid;
+  place-items: center;
+  height: 58px;
+  border-radius: 6px;
+  color: #185843;
+}
+.swatch svg {
+  width: 26px;
+  height: 26px;
+}
+.swatch-default {
+  background: linear-gradient(148deg, #e2f1e7 55%, #aecdb7 56% 70%, #7fa78b 71%);
+}
+.swatch-minimal {
+  background: #f6f5f0;
+  color: #252825;
+}
+.swatch-minimal svg { stroke-width: 1.2; }
+.swatch-classic {
+  color: #764120;
+  background: linear-gradient(#995e35, #62361d) top / 100% 12px no-repeat,
+    repeating-linear-gradient(#fff5d7 0 9px, #c6d3ce 9px 10px);
+}
+
+/* Minimal — clear hierarchy, flat surfaces and a single ink accent. */
+:root[data-look="minimal"] {
+  --bg: #faf9f5;
+  --paper: var(--bg);
+  --ink: #222824;
+  --dim: #616862;
+  --green: #22604d;
+  --line: #d7dbd3;
+  --hover: #ebece5;
+}
+:root.dark[data-look="minimal"] {
+  --bg: #171917;
+  --ink: #eeefe8;
+  --dim: #afb4a9;
+  --line: #353b34;
+  --green: #a0d4bf;
+  --hover: #262b25;
+}
+[data-look="minimal"] :is(button, input, select, textarea, dialog, .panel) {
+  border-radius: 6px;
+  box-shadow: none;
+}
+[data-look="minimal"] .hero {
+  background: none;
+  padding: 12px 0 28px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+}
+[data-look="minimal"] :is(h1, h2, .brand, .text) {
+  font-family: system-ui, sans-serif;
+  font-weight: 500;
+  letter-spacing: -.04em;
+}
+[data-look="minimal"] h1 {
+  font-size: clamp(35px, 6vw, 58px);
+  letter-spacing: -.055em;
+}
+[data-look="minimal"] h2 { font-size: clamp(19px, 3vw, 23px); }
+[data-look="minimal"] .eyebrow {
+  color: var(--dim);
+  font: 12px/1.5 ui-monospace, monospace;
+  letter-spacing: .07em;
+}
+[data-look="minimal"] :is(.tile, .count, .sync-status) {
+  color: var(--green);
+  background: transparent;
+  border: none;
+  font-variant-numeric: tabular-nums;
+}
+[data-look="minimal"] .tile {
+  width: 24px;
+  color: var(--dim);
+}
+[data-look="minimal"] svg { stroke-width: 1.55; }
+[data-look="minimal"] nav button.active {
+  background: none;
+  box-shadow: inset 0 -2px var(--green);
+  border-radius: 0;
+}
+[data-look="minimal"] .primary {
+  color: var(--bg);
+  background: var(--ink);
+}
+[data-look="minimal"] .primary:hover { background: var(--green); }
+[data-look="minimal"] .panel:not(.activity, .study) {
+  border: none;
+  border-radius: 0;
+}
+[data-look="minimal"] .row { padding: 12px 2px; }
+[data-look="minimal"] .study {
+  border-inline: none;
+  border-radius: 0;
+}
+[data-look="minimal"] .text {
+  letter-spacing: -.017em;
+  font-weight: 400;
+}
+[data-look="minimal"] .ratings button {
+  border-width: 1px;
+  border-color: var(--line);
+}
+[data-look="minimal"] .ratings button:nth-child(3) {
+  color: var(--green);
+  border-color: var(--green);
+}
+[data-look="minimal"] dialog::backdrop {
+  backdrop-filter: none;
+  background: #12181166;
+}
+@media (min-width: 651px) {
+  [data-look="minimal"] .hero {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 16px;
+  }
+  [data-look="minimal"] .hero p { margin: 8px 0 0; }
+  [data-look="minimal"] .hero button { grid-area: 1 / 2 / 4 / 3; }
+}
+
+/* Classic — a leather binding, warm index cards and enamel controls. */
+:root[data-look="classic"] {
+  --bg: #e8dfcd;
+  --paper: #fffbef;
+  --ink: #392b20;
+  --dim: #6f5c49;
+  --green: #245895;
+  --hover: #f5ecd9;
+  --line: #d8c8ae;
+  --binding: linear-gradient(#9b623d, #814825 52%, #643518);
+  --rule: #97b7c35c;
+  --margin: #cc786967;
+  --edge: #ac9474;
+  --emboss: #fff2d6;
+  --glaze: linear-gradient(#ffffffa8, #ffffff35 49%, #7352290a 50%, #ffffff24);
+  --blue: linear-gradient(#639ce4, #387bcb 48%, #185db1 50%, #2972c7);
+}
+:root.dark[data-look="classic"] {
+  --bg: #241e1b;
+  --paper: #372e26;
+  --ink: #fff3d9;
+  --dim: #d2bda3;
+  --green: #acd0ff;
+  --hover: #493b2e;
+  --line: #584937;
+  --binding: linear-gradient(#68432c, #4e301f 50%, #351f14);
+  --rule: #9abfd020;
+  --margin: #dc887357;
+  --edge: #715c44;
+  --glaze: linear-gradient(#ffffff25, #ffffff12 49%, #0001 50%, #0002);
+}
+[data-look="classic"] body {
+  background-image:
+    repeating-linear-gradient(0deg, #54311507 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, #fff8e90c 0 1px, transparent 1px 3px);
+}
+[data-look="classic"] header {
+  position: relative;
+  background: var(--binding);
+  border-bottom: 1px solid #422511;
+  box-shadow: inset 0 1px #fac18a88, inset 0 -3px #49250955, 0 2px 5px #38200e44;
+  padding-bottom: 14px;
+}
+[data-look="classic"] header::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 5px;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, #edc28b 0 5px, transparent 5px 9px);
+  box-shadow: 0 1px #3e1b0777;
+  pointer-events: none;
+}
+[data-look="classic"] header :is(button, .brand svg) {
+  color: var(--emboss);
+  text-shadow: 0 -1px 1px #311708;
+}
+[data-look="classic"] header button:not(.brand) {
+  background: linear-gradient(#ffffff20, #ffffff08 50%, #32160428 51%, #32160412);
+  box-shadow: inset 0 1px #ffdda456, inset 0 -1px #30170255, 0 0 0 1px #31140385;
+  border-radius: 8px;
+}
+[data-look="classic"] header button.active,
+[data-look="classic"] header button:active {
+  background: #36170455;
+  box-shadow: inset 0 2px 5px #210d03ab, 0 1px #ffd49677;
+}
+[data-look="classic"] header .brand:hover { background: none; }
+[data-look="classic"] header :focus-visible { outline-color: #ffe6a7; }
+[data-look="classic"] .hero,
+[data-look="classic"] .panel,
+[data-look="classic"] dialog {
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+  box-shadow: inset 0 1px #fff5, 0 2px 3px #4b301428;
+}
+[data-look="classic"] :is(.hero, .study) {
+  position: relative;
+  background:
+    linear-gradient(90deg, transparent 23px, var(--margin) 23px 24px, transparent 24px),
+    repeating-linear-gradient(0deg, var(--rule) 0 1px, transparent 1px 32px),
+    var(--paper);
+  box-shadow: 0 3px var(--paper), 0 4px var(--edge), 0 6px var(--paper),
+    0 7px var(--edge), 0 9px 8px #3925102b;
+}
+[data-look="classic"] .hero {
+  padding-left: 42px;
+  padding-right: 42px;
+}
+[data-look="classic"] .hero::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  right: 7%;
+  width: 22px;
+  height: 42px;
+  background: linear-gradient(90deg, #88291f, #c44938 45%, #8e2920);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+  border-top: 2px solid #6a2115;
+}
+[data-look="classic"] .study {
+  padding-inline: 32px;
+}
+[data-look="classic"] .text {
+  font: 24px/32px Georgia, serif;
+}
+[data-look="classic"] .eyebrow { color: var(--dim); }
+[data-look="classic"] :is(main, dialog, footer) button:not(.open, .plain, .primary) {
+  background: var(--glaze), var(--hover);
+  box-shadow: inset 0 1px #fff5, 0 1px 2px #38210c30;
+  border-color: var(--edge);
+}
+[data-look="classic"] button.primary,
+[data-look="classic"] .ratings button:nth-child(3) {
+  background: var(--blue);
+  color: white;
+  border: 1px solid #154884;
+  box-shadow: inset 0 1px #d0eaff99, 0 1px 2px #29200e42;
+  text-shadow: 0 -1px 1px #153b6a;
+}
+[data-look="classic"] .ratings button:nth-child(3) small { color: white; }
+[data-look="classic"] button:not(.open, .plain, .brand):active {
+  box-shadow: inset 0 2px 5px #0005;
+}
+[data-look="classic"] .tile {
+  border-radius: 10px;
+  background-image: linear-gradient(#fff9, #fff3 47%, #0000 49%, #0001);
+  box-shadow: inset 0 1px 1px #fffd, 0 1px 2px #391e0859;
+}
+[data-look="classic"] :is(textarea, select, input:not([type=checkbox], [type=radio])) {
+  border-color: var(--edge);
+  box-shadow: inset 0 2px 4px #43270724;
+}
+[data-look="classic"] .danger { color: #ab3021; }
+.dark[data-look="classic"] .danger { color: #ffb7ae; }
+@media (max-width: 385px) {
+  [data-look="classic"] .hero { padding: 26px 22px 20px 32px; }
+  [data-look="classic"] .hero::after { right: 10px; width: 15px; height: 30px; }
+}
