@@ -1,3 +1,4 @@
+import { notes, fingerprint } from "./import.js";
 import { merge } from "./merge.js";
 const $ = (q) => document.querySelector(q),
   main = $("main"),
@@ -61,8 +62,14 @@ function toast(msg) {
   timer = setTimeout(() => (out.hidden = true), 3500);
 }
 function fail(err) {
-  console.error(err);
-  alert(err.message || "Could not save. Please check available storage.");
+  const message =
+    err?.name === "QuotaExceededError"
+      ? "Storage is full. Free space and retry. Your previous library is unchanged."
+      : err?.message || "Could not save. Please check available storage.";
+  if (dialog.open && $("#formError")) {
+    $("#formError").textContent = message;
+    $("#formError").scrollIntoView({ block: "nearest" });
+  } else alert(message);
 }
 const request = (r) =>
   new Promise((resolve, reject) => {
@@ -76,6 +83,8 @@ async function save(checkpoint = false) {
     if (((await request(store.get("revision"))) || 0) !== data.rev)
       throw Error("Your library changed in another tab. Reload before saving.");
     if (checkpoint) store.put(await request(store.get("data")), "recovery");
+    if (new Set(data.cards.map((c) => c.id)).size !== data.cards.length)
+      throw Error("Duplicate card identity. No changes saved.");
     store.put(data.rev + 1, "revision");
     store.put({ ...data, rev: data.rev + 1 }, "data");
     await new Promise((ok, no) => {
@@ -95,7 +104,12 @@ async function save(checkpoint = false) {
       canUndo = false;
       shown = false;
       current = null;
+      if (filter && !deck(filter)) filter = "";
       render();
+    }
+    if (e.message?.includes("another tab")) {
+      dialog.close();
+      navigate("Decks");
     }
     throw e;
   }
@@ -112,6 +126,75 @@ function card(deck, front, back, kind = "Basic") {
   const schedule = scheduler.newCard({ now: new Date() });
   return { id: schedule.cardId, deck, front, back, kind, schedule, image: "" };
 }
+const starters = [
+  [
+    "World Geography",
+    [
+      ["What is the capital of Canada?", "Ottawa"],
+      ["Which ocean lies east of Africa?", "The Indian Ocean"],
+      ["What is the largest island in the Mediterranean?", "Sicily"],
+      ["Which country surrounds Lesotho?", "South Africa"],
+      ["Which river flows through Paris?", "The Seine"],
+    ],
+  ],
+  [
+    "Biology Basics",
+    [
+      ["Which organelle carries out photosynthesis?", "The chloroplast"],
+      ["DNA stands for {{deoxyribonucleic acid}}.", ""],
+      ["What do ribosomes make?", "Proteins"],
+      ["What pigment gives leaves their green color?", "Chlorophyll"],
+    ],
+  ],
+  [
+    "Astronomy",
+    [
+      ["Which planet has the shortest year?", "Mercury"],
+      ["What is the brightest star in the night sky?", "Sirius"],
+      ["Our galaxy is called the {{Milky Way}}.", ""],
+    ],
+  ],
+];
+// Exact, untouched examples only. A single rating or modified card protects the deck.
+function unusedExamples() {
+  return data.decks.filter((d) => {
+    const rows = starters.find(([name]) => name === d.name)?.[1];
+    if (!rows) return false;
+    const cards = data.cards.filter((c) => c.deck === d.id);
+    return (
+      rows.length === cards.length &&
+      rows.every(([front, back]) =>
+        cards.some(
+          (c) =>
+            c.front === front &&
+            c.back === back &&
+            c.kind === (back ? "Basic" : "Cloze") &&
+            !c.image &&
+            !c.schedule.reps,
+        ),
+      )
+    );
+  });
+}
+async function clearExamples() {
+  const decks = unusedExamples();
+  if (
+    !decks.length ||
+    !confirm(
+      "Remove these unstudied sample decks? " +
+        decks.map((d) => d.name).join(", ") +
+        ". A recovery copy will be saved first.",
+    )
+  )
+    return;
+  const ids = new Set(decks.map((d) => d.id));
+  data.decks = data.decks.filter((d) => !ids.has(d.id));
+  data.cards = data.cards.filter((c) => !ids.has(c.deck));
+  await save(true);
+  navigate("Decks");
+  toast("Unused examples removed");
+}
+
 function seed() {
   data = {
     version: 1,
@@ -126,35 +209,7 @@ function seed() {
     backup: Date.now(),
     remind: 7,
   };
-  for (const [name, rows] of [
-    [
-      "World Geography",
-      [
-        ["What is the capital of Canada?", "Ottawa"],
-        ["Which ocean lies east of Africa?", "The Indian Ocean"],
-        ["What is the largest island in the Mediterranean?", "Sicily"],
-        ["Which country surrounds Lesotho?", "South Africa"],
-        ["Which river flows through Paris?", "The Seine"],
-      ],
-    ],
-    [
-      "Biology Basics",
-      [
-        ["Which organelle carries out photosynthesis?", "The chloroplast"],
-        ["DNA stands for {{deoxyribonucleic acid}}.", ""],
-        ["What do ribosomes make?", "Proteins"],
-        ["What pigment gives leaves their green color?", "Chlorophyll"],
-      ],
-    ],
-    [
-      "Astronomy",
-      [
-        ["Which planet has the shortest year?", "Mercury"],
-        ["What is the brightest star in the night sky?", "Sirius"],
-        ["Our galaxy is called the {{Milky Way}}.", ""],
-      ],
-    ],
-  ]) {
+  for (const [name, rows] of starters) {
     const id = uid();
     data.decks.push({ id, name, color: data.decks.length });
     for (const [a, b] of rows)
@@ -196,21 +251,43 @@ function render() {
     tool("theme", data.dark ? "sun" : "moon", "Toggle theme") +
     tool("settings", "Settings", "Settings and backups") +
     "</div>";
-  $("footer").innerHTML =
-    icon("check") +
-    (ready ? "Saved on device · Ready offline" : "Saved on this device");
+  showStatus();
   if (page === "Decks") home();
   if (page === "Browse") browse();
   if (page === "History") historyView();
   if (page === "Study") study();
 }
+function upcoming(id) {
+  let next = Infinity,
+    limited = false;
+  const now = Date.now();
+  for (const c of data.cards) {
+    if (id && c.deck !== id) continue;
+    if (+c.schedule.dueAt <= now) limited = true;
+    else next = Math.min(next, +c.schedule.dueAt);
+  }
+  if (limited) return "Daily limit reached · Resets at midnight";
+  if (!Number.isFinite(next)) return "No cards scheduled";
+  return (
+    "Next review " +
+    (day(next) === day(now)
+      ? "at " +
+        new Date(next).toLocaleTimeString([], {
+          hour: "numeric",
+          minute: "2-digit",
+        })
+      : new Date(next).toLocaleDateString([], {
+          month: "short",
+          day: "numeric",
+        }))
+  );
+}
 function home() {
   const q = queue(),
-    n = q.filter((c) => !c.schedule.reps).length,
-    done = data.logs.filter((l) => day(l.time) === day(Date.now())).length;
+    n = q.filter((c) => !c.schedule.reps).length;
   main.innerHTML = `<section class="hero"><div class="eyebrow">${new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</div>
  <h1>${q.length ? total(q.length) + " due" : data.cards.length ? "All caught up" : "Ready to learn?"}</h1>
- <p>${q.length ? n + " new &nbsp; · &nbsp; " + (q.length - n) + " to review" : data.cards.length ? done + " ratings today" : "Create your first cards to get started."}</p>
+ <p>${q.length ? n + " new &nbsp; · &nbsp; " + (q.length - n) + " to review" : data.cards.length ? esc(upcoming()) : "Create your first cards to get started."}</p>
  ${q.length ? btn("study", "Study now " + icon("arrow"), "primary") : btn(data.decks.length ? "add" : "new", icon("plus") + (data.decks.length ? "Add card" : "New deck"), "primary")}</section>
  ${data.remind && Date.now() - data.backup >= 86400000 * data.remind ? btn("backup", "Time for a backup · Download now", "full") : ""}
  ${heading("Your decks", '<div class="flex wrap">' + (data.decks.length ? btn("add", "Add card", "plain") : "") + btn("new", icon("plus") + "New deck") + "</div>")}
@@ -243,7 +320,13 @@ function home() {
    .join("")}</section>`;
 }
 function modal(title, html) {
-  dialog.innerHTML = heading(title, tool("close", "close", "Close")) + html;
+  $("output").hidden = true;
+  dialog.setAttribute("aria-label", title);
+  dialog.innerHTML =
+    heading(title, tool("close", "close", "Close")) +
+    html +
+    '<p id="formError" role="alert"></p>';
+  dialog.scrollTop = 0;
   dialog.showModal();
 }
 function form(title, body, submit, run) {
@@ -254,10 +337,19 @@ function form(title, body, submit, run) {
   $("form").onsubmit = (e) => {
     e.preventDefault();
     guard(async () => {
-      await run(Object.fromEntries(new FormData(e.target)));
+      const message = await run(Object.fromEntries(new FormData(e.target)));
       await save();
       dialog.close();
       render();
+      if (message) toast(message);
+      if (e.submitter?.id === "another") {
+        const { deck, kind } = e.target.elements;
+        editor(deck.value);
+        const select = $("[name=kind]");
+        select.value = kind.value;
+        select.onchange();
+        $("dialog h2").textContent = "Saved · Add card";
+      }
     });
   };
 }
@@ -267,7 +359,7 @@ function options(id) {
     '<div class="stack">' +
       btn("add", "Add card", "primary", id) +
       btn("open", "Browse cards", "", id) +
-      btn("import", "Import CSV", "", id) +
+      btn("import", "Import cards", "", id) +
       btn("rename", "Rename deck", "", id) +
       btn("deleteDeck", "Delete deck", "danger", id) +
       "</div>",
@@ -311,7 +403,7 @@ function browse() {
       "Browse",
       btn("add", icon("plus") + "Add card", "primary", filter),
     ) +
-    `<input id="search" type="search" placeholder="Search cards" aria-label="Search cards" value="${esc(query)}"><div class="flex"><select id="filter" aria-label="Deck"><option value="">All decks</option>${choices(filter)}</select>${btn("import", "Import CSV", "", filter)}</div><br><section class="panel" id="results"></section>`;
+    `<input id="search" type="search" placeholder="Search cards" aria-label="Search cards" value="${esc(query)}"><div class="flex"><select id="filter" aria-label="Deck"><option value="">All decks</option>${choices(filter)}</select>${btn("import", "Import cards", "", filter)}</div><br><section class="panel" id="results"></section>`;
   $("#filter").onchange = (e) => {
     filter = e.target.value;
     browse();
@@ -322,14 +414,15 @@ function browse() {
   };
   results();
 }
-function results() {
+function results(max = 50) {
+  const matches = data.cards.filter(
+    (c) =>
+      (!filter || filter === c.deck) &&
+      (c.front + " " + c.back).toLowerCase().includes(query.toLowerCase()),
+  );
   $("#results").innerHTML =
-    data.cards
-      .filter(
-        (c) =>
-          (!filter || filter === c.deck) &&
-          (c.front + " " + c.back).toLowerCase().includes(query.toLowerCase()),
-      )
+    matches
+      .slice(0, max)
       .map(
         (c) =>
           '<div class="row">' +
@@ -348,6 +441,16 @@ function results() {
           "</div>",
       )
       .join("") || '<p class="row">No cards here yet.</p>';
+  if (matches.length > max)
+    $("#results").insertAdjacentHTML(
+      "beforeend",
+      btn(
+        "moreCards",
+        "Show more · " + max + " of " + matches.length,
+        "full",
+        max + 50,
+      ),
+    );
 }
 const cloze = /\{\{([^{}]+)\}\}/g;
 const validText = (c) =>
@@ -365,7 +468,7 @@ function editor(id, c) {
     `<label>Deck<select name="deck">${choices(c?.deck || id)}</select></label>
  <label>Type<select name="kind"><option>Basic</option><option ${c?.kind === "Cloze" ? "selected" : ""}>Cloze</option></select></label>
  <label>Front<textarea name="front" autofocus required rows="3">${esc(c?.front || "")}</textarea></label>
- <p id="hint">Use {{answer}} or {{c1::answer::hint}}. Different numbers create separate cards. Editing updates the whole note.</p>
+ <div id="hint">${btn("cloze", "Hide selected text", "full")}<p>Use {{answer}} or {{c1::answer::hint}}. Different numbers create separate cards. Editing updates the whole note.</p></div>
  <label>Back <small id="optional">(optional)</small><textarea name="back" rows="2">${esc(c?.back || "")}</textarea></label>
  <label>Front image<input type="file" name="pic" accept="image/png,image/jpeg,image/webp,image/gif"></label>
  ${c?.image ? '<img src="' + c.image + '" alt="Current image">' + btn("remove", "Remove image") : ""}
@@ -398,26 +501,31 @@ function editor(id, c) {
           back: v.back,
           kind: v.kind,
           image,
-          group: undefined,
+          group: v.kind === "Cloze" ? c.group : undefined,
           ordinal: undefined,
         });
       else data.cards.push(...expand(item));
       if (filter) filter = v.deck;
-      toast("Card saved");
+      return "Card saved";
     },
   );
+  if (!c)
+    $("form").insertAdjacentHTML(
+      "beforeend",
+      '<button class="full" id="another">Save & add another</button>',
+    );
   const kind = $("[name=kind]");
   kind.onchange = () => {
     $("#optional").hidden = $("#hint").hidden = kind.value === "Basic";
   };
   kind.onchange();
 }
-function historyView() {
+function historyView(max = 50) {
   main.innerHTML =
     heading("Review history", btn("backup", "Back up")) +
     '<section class="panel">' +
     data.logs
-      .slice()
+      .slice(-max)
       .reverse()
       .map(
         (l) =>
@@ -447,22 +555,34 @@ function interval(ms) {
       ? Math.round(m / 60) + " hr"
       : Math.round(m / 1440) + " d";
 }
+let sessionStart = 0;
 function study() {
   const q = queue(filter);
   if (shown && current && q.includes(current))
     q.unshift(q.splice(q.indexOf(current), 1)[0]);
   current = q[0];
+  const completed = Math.max(0, data.logs.length - sessionStart);
+  const fresh = q.filter((c) => !c.schedule.reps).length,
+    review = q.filter((c) => c.schedule.state === 2).length;
+  const counts = q.length
+    ? `<div class="study-counts"><span>${fresh} new</span><span>${q.length - fresh - review} learning</span><span>${review} to review</span></div>`
+    : "";
+
   main.innerHTML =
     heading(filter ? deck(filter).name : "All decks", btn("Decks", "Finish")) +
     '<div class="flex between"><small>' +
+    completed +
+    " done · " +
     q.length +
     " remaining</small>" +
     (canUndo ? btn("undo", "Undo ↶") : "") +
-    "</div>";
+    "</div>" +
+    `<progress aria-label="Session progress" max="${Math.max(1, completed + q.length)}" value="${completed}"></progress>` +
+    counts;
   if (!current) {
     shown = false;
     main.innerHTML +=
-      '<div class="panel study"><h2>Session complete</h2><br><p>No more cards due within today’s limits.</p>' +
+      `<div class="panel study"><div class="eyebrow">${reviews(completed)}</div><h2>Session complete</h2><br><p>${esc(upcoming(filter))}</p>` +
       btn("Decks", "Return to decks", "full") +
       "</div>";
     return;
@@ -512,6 +632,7 @@ async function rate(grade) {
   });
   current.schedule = r.card;
   await save();
+  window.scrollTo(0, 0);
   shown = false;
   canUndo = true;
   study();
@@ -526,10 +647,21 @@ function settings() {
       num("limit", "Total ratings per day", 0, 99999) +
       num("remind", "Backup reminder in days (0 disables)", 0, 365) +
       '<div class="flex wrap">' +
+      (navigator.canShare?.({
+        files: [
+          new File(["{}"], "Featherdeck.json", { type: "application/json" }),
+        ],
+      })
+        ? btn("shareBackup", "Share or save file")
+        : "") +
       btn("backup", "Download backup") +
       btn("restore", "Restore file") +
       btn("recovery", "Recover") +
-      '</div><input id="restore" type="file" accept=".json" hidden><hr><p>Install from your browser menu using Add to Home Screen or Install app. On iPhone use Safari → Share → Add to Home Screen. Open the installed app online once and check for Ready offline.</p>',
+      '</div><input id="restore" type="file" accept=".json" hidden><hr>' +
+      "<details><summary>Install and study offline</summary><p>On iPhone, open in Safari, then tap Share → Add to Home Screen. Open the Home Screen app online and wait for Ready offline. Add your own cards there. Safari and the installed app may have separate libraries.</p><p>Save a backup in Files before changing devices or clearing browser data. Recover restores the most recent local copy from before a deletion, sync replacement or restore.</p></details>" +
+      (unusedExamples().length
+        ? btn("examples", "Remove unused sample decks", "plain full")
+        : ""),
     "Save settings",
     async (v) => {
       const next = await engine(+v.ret);
@@ -542,12 +674,18 @@ function settings() {
       if (e.target.files[0]) await restore(await e.target.files[0].text());
     });
 }
-function backup() {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(
-    new Blob([JSON.stringify(data)], { type: "application/json" }),
+function backupFile() {
+  return new File(
+    [JSON.stringify(data)],
+    "Featherdeck-" + new Date().toISOString().replace(/[.:]/g, "-") + ".json",
+    { type: "application/json" },
   );
-  a.download = "Featherdeck-" + new Date().toISOString().slice(0, 10) + ".json";
+}
+function backup() {
+  const file = backupFile();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
@@ -654,66 +792,103 @@ async function restore(text) {
   navigate("Decks");
   toast("Library restored");
 }
-function csv(text) {
-  const rows = [];
-  let row = [],
-    field = "",
-    quoted = false;
-  text = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n") + "\n";
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (ch === '"') {
-      if (quoted && text[i + 1] === '"') {
-        field += '"';
-        i++;
-      } else quoted = !quoted;
-    } else if (!quoted && (ch === "," || ch === "\n")) {
-      row.push(field);
-      field = "";
-      if (ch === "\n") {
-        if (row.some((v) => v.trim())) rows.push(row);
-        row = [];
-      }
-    } else field += ch;
-  }
-  if (quoted) throw Error("Unclosed quote in CSV.");
-  if (
-    rows[0]?.[0].trim().toLowerCase() === "front" &&
-    rows[0][1]?.trim().toLowerCase() === "back"
-  )
-    rows.shift();
-  return rows;
-}
 function importForm(id) {
   if (!data.decks.length) return deckForm("");
+  let selected,
+    entries,
+    readNumber = 0;
   form(
-    "Import CSV",
+    "Import cards",
     '<label>Deck<select name="deck">' +
       choices(id) +
-      '</select></label><p>Use columns Front, Back and optionally Type (Basic or Cloze). The header is optional.</p><label>CSV file<input name="file" required type="file" accept=".csv,text/csv"></label>',
+      '</select></label><p>Choose a CSV, TSV or Anki text export. Use Front, Back and optionally Type. Images and scheduling aren’t included.</p><label>Card file<input name="file" required type="file" accept=".csv,.tsv,.txt,text/csv,text/plain,text/tab-separated-values"></label><div id="preview" aria-live="polite"></div>',
     "Import cards",
-    async (v) => {
-      const items = csv(await v.file.text()).flatMap(
-        ([a, b = "", kind = "Basic", ...extra], i) => {
-          const c = card(
-            v.deck,
-            a,
-            b,
-            kind.trim().toLowerCase() === "cloze" ? "Cloze" : "Basic",
-          );
-          if (extra.length || !validText(c))
-            throw Error("Check CSV entry " + (i + 1));
-          return expand(c);
-        },
+    (v) => {
+      if (!selected?.length) throw Error("Preview your file first.");
+      const items = selected.flatMap((n) =>
+        expand(card(v.deck, n.front, n.back, n.kind)),
       );
-      if (!items.length) throw Error("This file has no cards.");
       data.cards = data.cards.concat(items);
       filter = v.deck;
       page = "Browse";
       query = "";
-      toast(total(items.length) + " imported");
+      return total(items.length) + " imported";
     },
   );
+  const file = $("[name=file]"),
+    dest = $("[name=deck]"),
+    preview = $("#preview"),
+    submit = $("form button.primary");
+  submit.disabled = true;
+  function update() {
+    if (!entries) return;
+    const seen = new Set(
+      data.cards.filter((c) => c.deck === dest.value).map(fingerprint),
+    );
+    selected = entries.filter((n) => {
+      const key = fingerprint(n);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    const count = selected.reduce(
+      (sum, n) => sum + (n.kind === "Basic" ? 1 : ordinals(n).length),
+      0,
+    );
+    submit.disabled = !count;
+    submit.textContent = count
+      ? "Import " + total(count)
+      : "Nothing new to import";
+    preview.innerHTML =
+      "<p>" +
+      total(count) +
+      " to add · " +
+      (entries.length - selected.length) +
+      (entries.length - selected.length === 1
+        ? " duplicate skipped</p>"
+        : " duplicates skipped</p>") +
+      selected
+        .slice(0, 3)
+        .map(
+          (n) =>
+            '<div class="sample">' +
+            esc(n.front.slice(0, 130)) +
+            "<small>" +
+            esc(n.back.slice(0, 100) || n.kind) +
+            "</small></div>",
+        )
+        .join("");
+  }
+  dest.onchange = update;
+  file.onchange = async () => {
+    const ticket = ++readNumber;
+    entries = selected = null;
+    submit.disabled = true;
+    preview.textContent = "Reading file…";
+    try {
+      const input = file.files[0];
+      if (!input) {
+        preview.textContent = "";
+        return;
+      }
+      const text = new TextDecoder("utf-8", { fatal: true }).decode(
+        await input.arrayBuffer(),
+      );
+      if (ticket !== readNumber) return;
+      const parsed = notes(text);
+      const bad = parsed.findIndex((c) => !validText(c));
+      if (bad >= 0)
+        throw Error(
+          "Check entry " +
+            (bad + 1) +
+            ". Add both sides or mark a cloze with double braces.",
+        );
+      entries = parsed;
+      update();
+    } catch (e) {
+      if (ticket === readNumber) preview.textContent = e.message;
+    }
+  };
 }
 let token = "";
 function syncDialog() {
@@ -747,6 +922,13 @@ function syncDialog() {
 function shared(d) {
   const { version, decks, cards, logs, ret, newLimit, limit, remind } = d;
   return { version, decks, cards, logs, ret, newLimit, limit, remind };
+}
+async function ensureCurrent() {
+  const latest = await request(
+    db.transaction("library").objectStore("library").get("revision"),
+  );
+  if (data.rev !== latest)
+    throw Error("Another tab saved changes. Reload this tab before syncing.");
 }
 async function sync(downloadOnly) {
   const input = $("#token");
@@ -798,6 +980,7 @@ async function sync(downloadOnly) {
     );
   }
   try {
+    await ensureCurrent();
     if (!navigator.onLine)
       throw Error(
         "You’re offline. Your cards are saved here. Sync again when connected.",
@@ -893,6 +1076,7 @@ async function sync(downloadOnly) {
       let raw = "";
       for (let i = 0; i < bytes.length; i += 16384)
         raw += String.fromCharCode(...bytes.subarray(i, i + 16384));
+      await ensureCurrent();
       const result = await api("/contents/library.json", {
         message: "Sync Featherdeck library",
         sha,
@@ -930,6 +1114,8 @@ async function sync(downloadOnly) {
   }
 }
 function navigate(p, id = "") {
+  $("output").hidden = true;
+  window.scrollTo(0, 0);
   page = p;
   filter = id;
   query = "";
@@ -940,6 +1126,15 @@ function navigate(p, id = "") {
 }
 async function action(a, id) {
   switch (a) {
+    case "reload":
+      location.reload();
+      return;
+    case "update":
+      if (registration?.waiting) {
+        updating = true;
+        registration.waiting.postMessage("activate");
+      } else location.reload();
+      return;
     case "Decks":
     case "Browse":
     case "History":
@@ -950,6 +1145,23 @@ async function action(a, id) {
       data.dark = !data.dark;
       await save();
       return render();
+    case "examples":
+      return clearExamples();
+    case "shareBackup": {
+      const payload = { files: [backupFile()] };
+      if (!navigator.canShare?.(payload))
+        throw Error("Choose Download backup to save this file.");
+      try {
+        await navigator.share(payload);
+      } catch (e) {
+        if (e.name === "AbortError") return;
+        throw e;
+      }
+      data.backup = Date.now();
+      await save();
+      render();
+      return;
+    }
     case "settings":
       return settings();
     case "new":
@@ -964,11 +1176,30 @@ async function action(a, id) {
       return navigate("Browse", id);
     case "add":
       return editor(id);
+    case "moreHistory":
+      return historyView(+id);
+    case "moreCards":
+      return results(+id);
     case "edit":
       return editor(
         "",
         data.cards.find((c) => c.id === id),
       );
+    case "cloze": {
+      const front = $("[name=front]"),
+        start = front.selectionStart,
+        end = front.selectionEnd;
+      const value = front.value.slice(start, end);
+      const number = 1 + Math.max(0, ...ordinals({ front: front.value }));
+      const prefix = "{{c" + number + "::";
+      front.setRangeText(prefix + value + "}}", start, end);
+      front.focus();
+      front.setSelectionRange(
+        start + prefix.length,
+        start + prefix.length + value.length,
+      );
+      return;
+    }
     case "remove":
       $("dialog img").remove();
       return $("[data-action=remove]").remove();
@@ -987,10 +1218,11 @@ async function action(a, id) {
       if (a === "deleteDeck")
         data.decks = data.decks.filter((d) => d.id !== id);
       data.cards = data.cards.filter((c) => c.deck !== id && c.id !== id);
-      await save();
+      await save(true);
       dialog.close();
       return render();
     case "study":
+      sessionStart = data.logs.length;
       return navigate("Study", id);
     case "show":
       shown = true;
@@ -1036,6 +1268,7 @@ async function action(a, id) {
 async function guard(fn) {
   if (busy) return;
   busy = true;
+  if ($("#formError")) $("#formError").textContent = "";
   try {
     await fn();
   } catch (err) {
@@ -1073,6 +1306,57 @@ document.onkeydown = (e) => {
   else if (k === "b") navigate("Browse");
   else if (k === "d") navigate("Decks");
 };
+let registration,
+  updating = false;
+function showStatus() {
+  const offline = ready
+    ? "Saved on device · Ready offline"
+    : "Saved on this device";
+  $("body>footer").innerHTML =
+    icon("check") +
+    offline +
+    (registration?.waiting ? btn("update", "Update available") : "");
+}
+async function checkOffline() {
+  if (!("serviceWorker" in navigator)) return;
+  registration = await navigator.serviceWorker.register("./sw.js", {
+    updateViaCache: "none",
+  });
+  function watch() {
+    const worker = registration.installing;
+    worker?.addEventListener("statechange", () => {
+      if (worker.state === "installed") setTimeout(showStatus, 100);
+    });
+  }
+  registration.addEventListener("updatefound", watch);
+  watch();
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (updating) location.reload();
+  });
+  await navigator.serviceWorker.ready;
+  const keys = await caches.keys();
+  const active = keys.filter((k) => k.startsWith("featherdeck-v1-"));
+  ready = (
+    await Promise.all(
+      active.map(async (name) => {
+        const cache = await caches.open(name);
+        return (
+          await Promise.all(
+            [
+              "./",
+              "app.js",
+              "style.css",
+              "fsrs.js",
+              "merge.js",
+              "import.js",
+            ].map((file) => cache.match(file)),
+          )
+        ).every(Boolean);
+      }),
+    )
+  ).some(Boolean);
+  showStatus();
+}
 async function init() {
   const r = indexedDB.open("featherdeck-v1", 1);
   r.onupgradeneeded = () => r.result.createObjectStore("library");
@@ -1094,14 +1378,20 @@ async function init() {
       render();
   }, 30000);
   render();
-  if ("serviceWorker" in navigator) {
-    await navigator.serviceWorker.register("./sw.js");
-    await navigator.serviceWorker.ready;
-    ready = true;
-    $("footer").innerHTML = icon("check") + "Saved on device · Ready offline";
-  }
+  checkOffline().catch(() => {
+    ready = false;
+    showStatus();
+  });
 }
-window.addEventListener("DOMContentLoaded", () => init().catch(fail));
+window.addEventListener("DOMContentLoaded", () =>
+  init().catch((err) => {
+    main.innerHTML =
+      '<section class="panel study"><h2>Library unavailable</h2><p>Check that this browser allows website storage, then reopen Featherdeck. Keep your site data to preserve existing cards.</p>' +
+      btn("reload", "Try again", "full") +
+      "</section>";
+    console.error(err);
+  }),
+);
 function parts(text) {
   const match = /^c([1-9]\d{0,4})::(.+?)(?:::(.+))?$/s.exec(text);
   return match
@@ -1113,7 +1403,7 @@ function ordinals(c) {
 }
 function expand(c) {
   if (c.kind === "Basic") return [c];
-  const group = uid();
+  const group = c.group || uid();
   return ordinals(c).map((ordinal, i) => ({
     ...(i ? card(c.deck, c.front, c.back, c.kind) : c),
     image: c.image,
@@ -1128,11 +1418,23 @@ function renderCloze(c) {
     return shown ? "<mark>" + answer + "</mark>" : "[" + (hint || "…") + "]";
   });
 }
-function updateNote(c, values) {
+function updateNote(original, values) {
+  // A failed write rehydrates IndexedDB objects while the editor stays open.
+  const c = data.cards.find((item) => item.id === original.id);
+  if (!c) throw Error("This card no longer exists. Reopen the editor.");
   const siblings = c.group
     ? data.cards.filter((x) => x.group === c.group)
     : [c];
   const updated = expand({ ...c, ...values });
+  if (
+    siblings.some(
+      (x) => x.schedule.reps && !updated.some((n) => n.ordinal === x.ordinal),
+    ) &&
+    !confirm(
+      "This changes a reviewed card’s cloze number or type. Removed cards lose their schedule. Continue?",
+    )
+  )
+    throw Error("Keep the original numbers to preserve your schedule.");
   const replacements = updated.map((x, i) => {
     const prior =
       siblings.find((s) => s.ordinal === x.ordinal) ||
@@ -1154,16 +1456,14 @@ function overview(id) {
     q = queue(id);
   const fresh = q.filter((c) => !c.schedule.reps).length,
     review = q.filter((c) => c.schedule.state === 2).length;
-  const next = data.cards
-    .filter((c) => c.deck === id && c.schedule.dueAt > new Date())
-    .sort((a, b) => a.schedule.dueAt - b.schedule.dueAt)[0];
+
   modal(
     d.name,
     `<div class="stack">
  <div class="flex between">New <strong>${fresh}</strong></div>
  <div class="flex between">Learning <strong>${q.length - review - fresh}</strong></div>
  <div class="flex between">To review <strong>${review}</strong></div>
- ${q.length ? btn("study", "Study now", "primary", id) : "<p>No cards due within your limits." + (next ? " Next scheduled for " + next.schedule.dueAt.toLocaleString() : "") + "</p>"}
+ ${q.length ? btn("study", "Study now", "primary", id) : "<p>" + esc(upcoming(id)) + "</p>"}
  <div class="flex wrap">${btn("add", "Add card", "", id) + btn("open", "Browse", "", id) + btn("options", "Options", "", id)}</div></div>`,
   );
 }

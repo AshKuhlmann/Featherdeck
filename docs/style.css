@@ -454,3 +454,118 @@ button:disabled {
   font-weight: 600;
   color: var(--green);
 }
+.sample {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 10px;
+  overflow-wrap: anywhere;
+}
+.sample small {
+  display: block;
+}
+#formError:not(:empty) {
+  color: var(--ink);
+  border-left: 3px solid #d58357;
+  padding: 10px;
+  margin-top: 12px;
+  background: var(--hover);
+}
+progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  accent-color: var(--green);
+  border: none;
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 0 0 16px;
+}
+progress::-webkit-progress-bar {
+  background: var(--line);
+}
+progress::-webkit-progress-value {
+  background: var(--green);
+}
+.study-counts {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  color: var(--dim);
+  font-weight: 500;
+  font-size: 14px;
+  margin: 0 0 18px;
+}
+.study-counts span:first-child {
+  color: #3873b8;
+}
+.dark .study-counts span:first-child {
+  color: #a8ccff;
+}
+.study-counts span:last-child {
+  color: var(--green);
+}
+body > footer {
+  flex-wrap: wrap;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+dialog {
+  overscroll-behavior: contain;
+}
+button {
+  touch-action: manipulation;
+}
+textarea,
+input,
+select {
+  min-width: 0;
+}
+.dialog,
+form,
+.stack > * {
+  min-width: 0;
+}
+@media (max-width: 650px) {
+  .study-counts {
+    font-size: 13px;
+    gap: 15px;
+  }
+  main:has(.study) .between {
+    margin: 10px 0;
+  }
+  .hero p {
+    max-width: 190px;
+  }
+  dialog {
+    padding: 18px;
+  }
+  .ratings {
+    position: sticky;
+    bottom: 0;
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    background: var(--bg);
+  }
+  .study {
+    padding: 26px 14px;
+    min-height: 225px;
+  }
+  .ratings button {
+    min-height: 72px;
+  }
+}
+output {
+  pointer-events: none;
+}
+select {
+  min-height: 44px;
+}
+.sample {
+  white-space: pre-wrap;
+}
+@media (hover: none) {
+  .brand:hover {
+    background: transparent;
+  }
+}

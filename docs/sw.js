@@ -1,10 +1,11 @@
-const version = "featherdeck-v1-2";
+const version = "featherdeck-v1-3";
 const files = [
   "./",
   "index.html",
   "style.css",
   "app.js",
   "merge.js",
+  "import.js",
   "fsrs.js",
   "192.png",
   "512.png",
@@ -44,4 +45,8 @@ self.addEventListener("fetch", (e) => {
             fetch(e.request),
         ),
     );
+});
+// Wait for an explicit tap before interrupting any open study session.
+self.addEventListener("message", (event) => {
+  if (event.data === "activate") event.waitUntil(self.skipWaiting());
 });

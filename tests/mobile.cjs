@@ -1,0 +1,290 @@
+const { chromium, webkit, devices } = require("playwright");
+const assert = require("node:assert/strict");
+const http = require("node:http");
+const fs = require("node:fs");
+const { execFileSync } = require("node:child_process");
+let old = false;
+const server = http.createServer((req, res) => {
+  const path = req.url === "/" ? "index.html" : req.url.slice(1);
+  if (!/^[\w.-]+$/.test(path) || !fs.existsSync("docs/" + path)) {
+    res.writeHead(404);
+    return res.end();
+  }
+  res.setHeader(
+    "Content-Type",
+    {
+      js: "application/javascript",
+      html: "text/html",
+      webmanifest: "application/manifest+json",
+      css: "text/css",
+    }[path.split(".").pop()] || "image/" + path.split(".").pop(),
+  );
+  res.setHeader("Cache-Control", "no-store");
+  res.end(
+    old
+      ? execFileSync("git", ["show", "2ed0cf1:docs/" + path])
+      : fs.readFileSync("docs/" + path),
+  );
+});
+async function run(engine, url) {
+  const browser = await engine.launch();
+  try {
+    const context = await browser.newContext({
+      ...devices["iPhone 13"],
+      viewport: { width: 375, height: 667 },
+    });
+    const errors = [];
+    let p;
+    async function open() {
+      p = await context.newPage();
+      p.setDefaultTimeout(6500);
+      p.on("dialog", async (d) => {
+        if (d.type() === "alert") errors.push(d.message());
+        await d.accept();
+      });
+      p.on("pageerror", (e) => errors.push(e.message));
+      await p.goto(url);
+      await p.waitForSelector('body>footer:has-text("Ready offline")');
+    }
+    const click = (a) =>
+      p
+        .locator('[data-action="' + a + '"]:visible')
+        .first()
+        .click();
+    const fill = (k, v) => p.fill("[name=" + k + "]", v);
+    const submit = () => p.click("form .primary");
+    const snap = async (k) => {
+      if (process.env.SHOTS && engine === webkit)
+        await p.screenshot({ path: process.env.SHOTS + "/" + k + ".png" });
+    };
+    old = !process.argv[2];
+    await open();
+    await click("study");
+    await click("show");
+    await p.locator("[data-action=rate]").last().click();
+    await p.waitForSelector("[data-action=undo]");
+    if (old) {
+      old = false;
+      await p.evaluate(async () => {
+        const r = await navigator.serviceWorker.ready;
+        await r.update();
+      });
+      await p.waitForFunction(
+        async () => !!(await navigator.serviceWorker.ready).waiting,
+      );
+      await p.close();
+      await open();
+      await p.waitForFunction(async () =>
+        (await caches.keys()).includes("featherdeck-v1-3"),
+      );
+    }
+    await click("History");
+    assert.match(await p.innerText("main"), /Canada/);
+    await click("Decks");
+    await snap("home");
+    await click("new");
+    await fill("name", "Quick study");
+    await submit();
+    await click("add");
+    await fill("front", "What is 2+2?");
+    await fill("back", "4");
+    await p.setInputFiles("[name=pic]", "docs/192.png");
+    await p.click("#another");
+    await p.waitForFunction(
+      () => document.querySelector("[name=front]")?.value === "",
+    );
+    await p.selectOption("[name=kind]", "Cloze");
+    await fill("front", "Earth orbits the Sun");
+    await p
+      .locator("[name=front]")
+      .evaluate((el) => el.setSelectionRange(17, 20));
+    await click("cloze");
+    assert.equal(
+      await p.inputValue("[name=front]"),
+      "Earth orbits the {{c1::Sun}}",
+    );
+    await submit();
+    await click("Decks");
+    await p.getByText("Quick study", { exact: false }).first().click();
+    await p.click("dialog [data-action=study]");
+    await click("show");
+    await p.waitForSelector("main img");
+    await snap("study");
+    await click("rate");
+    await click("undo");
+    await p.waitForSelector("main:has-text('0 done')");
+    assert.match(await p.innerText("main"), /0 done/);
+    await click("Decks");
+    console.log(
+      engine.name(),
+      "existing review, image, batch editor, cloze and undo passed",
+    );
+    await click("Browse");
+    await click("import");
+    const file = async (str) =>
+      p.setInputFiles("[name=file]", {
+        name: "cards.txt",
+        mimeType: "text/plain",
+        buffer: Buffer.from(str),
+      });
+    await file('Front,Back\n"Unclosed,example');
+    await p.waitForSelector('#preview:has-text("quote")');
+    assert(await p.isDisabled("form .primary"));
+    const input =
+      "#separator:tab\n#html:true\n#tags column:3\nHello<br>world\tbonjour\ttag\nHello<br>world\tbonjour\tother\n{{c1::Sun}} and {{c2::Moon}}\tSky\ttag";
+    await file(input);
+    await p.waitForSelector('#preview:has-text("3 cards to add")');
+    await snap("preview");
+    await submit();
+    await click("import");
+    await file(input);
+    await p.waitForSelector('#preview:has-text("0 cards to add")');
+    assert(await p.isDisabled("form .primary"));
+    await file(
+      Array.from(
+        { length: 1500 },
+        (_, n) => "word " + n + "\tmeaning " + n,
+      ).join("\n"),
+    );
+    await p.waitForSelector('#preview:has-text("1500 cards")');
+    await submit();
+    await p.waitForSelector("[data-action=moreCards]");
+    assert.equal(await p.locator("#results .row").count(), 50);
+    await p.fill("#search", "word 1499");
+    await click("edit");
+    // Fail one real storage write. Preserve the form for a retry.
+    await p.evaluate(() => {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (...args) {
+        if (args[1] === "data") {
+          IDBObjectStore.prototype.put = put;
+          throw new DOMException("test", "QuotaExceededError");
+        }
+        return put.apply(this, args);
+      };
+    });
+    await fill("back", "retry me");
+    await submit();
+    await p.waitForSelector('#formError:has-text("Storage is full")');
+    assert.equal(await p.inputValue("[name=back]"), "retry me");
+    await submit();
+    await p.waitForSelector("dialog", { state: "hidden" });
+    await p.reload();
+    await click("Browse");
+    await p.fill("#search", "retry me");
+    assert.equal(await p.locator("#results .row button").count(), 1);
+    console.log(
+      engine.name(),
+      "bad input, duplicate skip, 1500 rows, storage rollback and retry passed",
+    );
+    await click("settings");
+    await p.setInputFiles("#restore", {
+      name: "bad.json",
+      mimeType: "application/json",
+      buffer: Buffer.from('{"version":1}'),
+    });
+    await p.waitForSelector('#formError:has-text("Invalid")');
+    await click("close");
+    for (const width of [320, 375, 390, 430]) {
+      await p.setViewportSize({ width, height: 680 });
+      await click("Decks");
+      assert(
+        await p.evaluate(() => document.body.scrollWidth <= innerWidth),
+        "Decks overflow " + width,
+      );
+      await click("settings");
+      assert(
+        await p.evaluate(() => {
+          const d = document.querySelector("dialog");
+          return d.scrollWidth <= d.clientWidth + 1;
+        }),
+        "Settings overflow " + width,
+      );
+      await click("close");
+    }
+    await click("settings");
+    await click("examples");
+    await p.waitForSelector("dialog", { state: "hidden" });
+    const remaining = await p.innerText("main");
+    assert.match(remaining, /World Geography/);
+    assert.match(remaining, /Quick study/);
+    assert.doesNotMatch(remaining, /Biology Basics|Astronomy/);
+    await click("History");
+    const download = p.waitForEvent("download");
+    await click("backup");
+    const backupPath = await (await download).path();
+
+    const contents = JSON.parse(fs.readFileSync(backupPath));
+    assert.equal(contents.logs.length, 1);
+    assert.equal(contents.cards.length, 1510);
+    assert.equal(
+      new Set(contents.cards.map((c) => c.id)).size,
+      contents.cards.length,
+    );
+    assert.equal(
+      contents.cards.filter((c) => c.front === "word 1499").length,
+      1,
+    );
+    assert(
+      contents.cards
+        .find((c) => c.front === "What is 2+2?")
+        .image.startsWith("data:image/png"),
+    );
+    const other = await context.newPage();
+    await other.goto(url);
+    await other.waitForSelector("body>footer:has-text('Ready offline')");
+    await other.locator("[data-action=theme]").click();
+    await other.waitForFunction(() =>
+      document.documentElement.classList.contains("dark"),
+    );
+    await p.evaluate(() => {
+      const f = window.fetch;
+      window.fetch = (url, ...args) => {
+        if (String(url).startsWith("https://api.github.com"))
+          throw Error("Unexpected network request");
+        return f(url, ...args);
+      };
+    });
+    await click("sync");
+    await p.fill("#token", "github_pat_test");
+    await p.click("#syncNow");
+    await p.waitForSelector("#progress:has-text('Another tab')");
+    await other.close();
+    await p.reload();
+    await click("settings");
+    await p.setInputFiles("#restore", {
+      name: "backup.json",
+      mimeType: "application/json",
+      buffer: fs.readFileSync(backupPath),
+    });
+    await p.waitForSelector("dialog", { state: "hidden" }).catch(async (e) => {
+      console.log(await p.innerText("dialog"));
+      throw e;
+    });
+    await click("History");
+    assert.match(await p.innerText("main"), /Canada/);
+    console.log(
+      engine.name(),
+      "protected samples, stale tab and full backup round trip passed",
+    );
+    assert.deepEqual(errors, []);
+    console.log(engine.name(), "invalid backup, 320–430px layouts passed");
+  } finally {
+    await browser.close();
+  }
+}
+(async () => {
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  try {
+    for (const engine of [webkit, chromium])
+      await run(
+        engine,
+        process.argv[2] || "http://127.0.0.1:" + server.address().port + "/",
+      );
+  } finally {
+    server.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});
