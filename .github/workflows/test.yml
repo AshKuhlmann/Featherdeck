@@ -24,7 +24,7 @@ jobs:
           node --check docs/app.js
           node --test tests/*.test.mjs
       - name: Check optional voice assets
-        if: github.ref == x27refs/heads/test/automatic-syncx27
+        if: github.ref == 'refs/heads/test/automatic-sync'
         run: node tests/check-voices.cjs
       - name: Install browser test tools
         run: |
