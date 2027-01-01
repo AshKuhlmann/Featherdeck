@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const http = require("node:http");
 const fs = require("node:fs");
 const { execFileSync } = require("node:child_process");
-let old = false;
+let old = false, upgrade = false;
 const server = http.createServer((req, res) => {
   const path = req.url === "/" ? "index.html" : req.url.slice(1);
   if (!/^[\w.-]+$/.test(path) || !fs.existsSync("docs/" + path)) {
@@ -20,6 +20,8 @@ const server = http.createServer((req, res) => {
     }[path.split(".").pop()] || "image/" + path.split(".").pop(),
   );
   res.setHeader("Cache-Control", "no-store");
+  if (upgrade && path === "sw.js") return res.end(fs.readFileSync("docs/sw.js", "utf8")
+    .replace(/featherdeck-v1-\d+/, "featherdeck-v1-fixture"));
   res.end(
     old
       ? execFileSync("git", ["show", "1fc34ad:docs/" + path])
@@ -57,6 +59,7 @@ async function run(engine, url) {
       if (process.env.SHOTS && engine === webkit)
         await p.screenshot({ path: process.env.SHOTS + "/" + k + ".png" });
     };
+    upgrade = false;
     old = !process.argv[2];
     await open();
     await click("study");
@@ -303,6 +306,44 @@ async function run(engine, url) {
     assert.equal(await p.locator("main .row").count(), 51);
     assert.match(await p.locator("main .row").last().innerText(), /Review number 0/);
     assert.equal(await p.locator("[data-action=moreHistory]").count(), 0);
+    await click("Browse");
+    const sample = {
+      name: "pack.json", mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify({
+        format: "featherdeck-pack-1", decks: [{ id: "demo", name: "Demo", color: 1 }],
+        notes: [["fd-" + "1".repeat(24), "demo", "Test import", "Example", "Basic", ""]],
+      })),
+    };
+    await click("import");
+    await p.setInputFiles("[name=file]", sample);
+    await p.waitForSelector("dialog .sample");
+    await submit();
+    await p.waitForSelector("dialog", { state: "hidden" });
+    await click("import");
+    await p.setInputFiles("[name=file]", sample);
+    await p.waitForSelector("dialog button:has-text('Nothing new')");
+    await click("close");
+    await click("Stats");
+    assert.match(await p.innerText("main"), /51 reviews/);
+    if (!process.argv[2]) {
+      await click("Decks");
+      await click("new");
+      await fill("name", "Draft during upgrade");
+      upgrade = true;
+      await p.evaluate(async () => { await (await navigator.serviceWorker.ready).update(); });
+      await p.waitForFunction(async () => !!(await navigator.serviceWorker.ready).waiting);
+      await p.waitForTimeout(950);
+      assert.equal(await p.inputValue("[name=name]"), "Draft during upgrade");
+      await submit();
+      await p.waitForSelector("dialog", { state: "hidden" });
+      await Promise.all([p.waitForEvent("load"), click("Decks")]);
+      await p.waitForSelector(".hero");
+      assert.match(await p.innerText("main"), /Draft during upgrade/);
+      assert.match(await p.innerText("main"), /Demo/);
+      await click("Stats");
+      assert.match(await p.innerText("main"), /51 reviews/);
+      console.log(engine.name(), "pack deduplication, draft-protected automatic update and statistics passed");
+    }
     assert.deepEqual(errors, []);
     console.log(engine.name(), "invalid backup, 320–430px layouts passed");
   } finally {

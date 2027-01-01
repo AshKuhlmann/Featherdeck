@@ -15,13 +15,29 @@ Use Featherdeck in a current browser with JavaScript and IndexedDB enabled. The 
 
 **Moving between devices** — Cards stay on the device where you created them. For a one-time move, download a backup and restore it on the other device. For ongoing updates, [connect each device](#sync-across-devices) once. Installing the app alone does not connect a device.
 
-**Updates** — Finish your current review, then tap **Update available** at the bottom of the page while online. Reopen the app and check **History**. If the old interface remains, close any other Featherdeck windows and reload. Keep your site data.
+**Updates** — Open Featherdeck online. A new release downloads in the background. Return to **Decks** to let the app reload after your dialog, study session or sync has finished. If you have an earlier version, tap **Update available** once or close all Featherdeck windows and reopen. Keep your site data.
 
 The bundled [ts-fsrs 6.0.1](https://www.npmjs.com/package/ts-fsrs/v/6.0.1) scheduler uses FSRS-7 with 1 and 10 minute learning steps and a 10 minute relearning step. Settings apply to future ratings. Daily new and total rating caps are shared across decks and reset at local midnight. A deck shows its availability if studied next. The overall queue applies the shared caps once.
 
 **History** shows the last seven calendar days and your review log, newest first. A first rating counts as new. Each later rating counts as a repeat, including a second attempt on the same day. Choose **Show more** for the next 50 reviews. The dates follow the device’s local time.
 
-**Keys** — Space reveals, 1–4 rate, Z undoes, D opens decks, B opens Browse, A adds a card outside study.
+**Keys** — Space reveals, 1–4 rate, Z undoes, D opens decks, B opens Browse, S opens Stats, A adds a card outside study.
+
+## Statistics
+
+**Stats** shows today’s ratings, current streak, activity calendar, answer buttons, card stages and a seven-day forecast. Choose a deck and a 7, 30 or 90 day period. The streak continues through yesterday until you have studied today. The activity calendar, recall and button counts follow the selected period. Other figures describe the current library.
+
+- Recall measures the share of scheduled review ratings above Again. Learning and relearning steps are excluded.
+- Mature cards have a scheduled interval of at least 21 days. The forecast counts each studied card once, at its next due date. Today includes overdue cards. Daily caps and future answers can change your actual workload.
+- The all-decks totals include past reviews of deleted cards. Filtering uses the current membership of a deck. Days use the device’s local timezone.
+
+## Read aloud
+
+Choose **Settings → Read aloud → Download voices and play sample**. The optional download is about 415 MB per browser profile. Use Wi-Fi and keep the app open until the sample finishes. The six [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) neural voices run on your device without a speech account or fees. Review the [model license](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE) before downloading.
+
+Tap **Read front**, then reveal the answer to use **Read back**. Each rating advances the narrator. **Next voice** lets you change it immediately. Korean listening prompts use **Play Korean**. Without voice files, these show a written recall prompt. The front of a cloze reads the hint or speaks a blank. The back reads the completed sentence and extra text.
+
+Playback requires a current browser with WebAssembly SIMD, module workers, Web Audio and enough memory. The first sentence may take a moment. Pronunciation can vary, especially for technical terms and mixed-language phrases. The engine releases memory after idle time. If the browser evicts voice files, verify the download in Settings. **Remove voice files** leaves the study library intact.
 
 ## Appearance
 
@@ -48,6 +64,20 @@ Front,Back,Type
 "Capital of Canada?",Ottawa,Basic
 "The capital of {{c1::Japan}} is {{c2::Tokyo}}.",,Cloze
 ```
+
+### Repeatable deck imports
+
+Choose **Browse → Import cards** to add a Featherdeck deck pack. Review the preview, then confirm. Packs supply their own deck names. Existing identities keep edits and scheduling. The same pack can be imported again without doubling existing cards. Deleted cards can be reintroduced on a later import. A regular backup belongs under **Restore file**.
+
+To make a pack from trusted local source checkouts, run this from the Featherdeck repository with Python 3.9 or later. The defaults are the first domain and first chapter. Omit either source to build just one.
+
+```sh
+python3 tools/import_decks.py --security /path/to/security --korean /path/to/language -o ~/Downloads/first.json
+python3 tools/import_decks.py --korean /path/to/language --chapter 2 -o ~/Downloads/chapter-2.json
+python3 tools/import_decks.py --security /path/to/security --domain 2 -o ~/Downloads/domain-2.json
+```
+
+Keep the output private. The security adapter **executes the trusted checkout’s** `tools/mindeck.py` and calls its own ordering, table and glossary renderers. Suspended duplicates are skipped. The language adapter reads chapter Hashcards Markdown, including cloze and listening prompts. It converts listening questions to neural speech cues. Recordings, rich layouts, Anki review logs and Anki scheduling are not included. Newly imported cards start fresh under Featherdeck’s FSRS scheduler. A changed text-only Korean source note gets a new identity. Back up first if replacing a source edition.
 
 ## Protect your library
 
@@ -88,7 +118,7 @@ Automatic sync waits while an editor is open. After a rating, you have at least 
 
 This deployment targets the owner's private repository `AshKuhlmann/Featherdeck-data`. Forks must update the destination in `docs/remote.js` and the labels in `docs/app.js`. **Never put tokens or deck backups in the public app repository.**
 
-No analytics or third-party assets. GitHub Pages serves the app, and GitHub's API handles optional sync. Hosting providers receive normal web requests. Other sites on the same GitHub Pages origin share browser storage. Only host trusted projects there.
+No analytics. Optional voice installation downloads pinned assets from Hugging Face and jsDelivr. Speech synthesis runs locally. GitHub Pages serves the app, and GitHub's API handles optional sync. Hosting providers receive normal web requests. Other sites on the same GitHub Pages origin share browser storage. Only host trusted projects there.
 
 ## Development
 

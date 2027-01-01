@@ -116,3 +116,42 @@ test("automatic sync never asks for confirmation or overwrites concurrent edits"
   })), /Sync paused/);
   assert.ok(calls.every(({ init }) => init.method === "GET"));
 });
+
+test("private pack sync uploads only changes and retains an independent offline copy", async (t) => {
+  const { default: FSRS } = await import("../docs/fsrs.js");
+  const { forgetSources } = await import("../docs/remote.js");
+  const scheduler = await FSRS.DefaultScheduler({});
+  const refs = ["c".repeat(40)];
+  const fixture = {
+    format: "featherdeck-pack-1", decks: [{ id: "one", name: "Lesson", color: 0 }],
+    notes: ["a", "b"].map((letter) =>
+      ["fd-" + letter.repeat(24), "one", "question " + letter, "answer", "Basic", ""]),
+  };
+  const index = { ...base, version: 2, decks: fixture.decks, packs: refs, removed: [] };
+  const replies = [{ private: true }, listing(sha), blob(index), blob(fixture)];
+  const calls = api(t, replies);
+  globalThis.confirm = () => true;
+  t.after(() => { delete globalThis.confirm; });
+  const connect = { data: { ...base, rev: 1 }, automatic: false,
+    total: String, reviews: String, engine: () => scheduler };
+  const first = await exchange(options(connect));
+  assert.equal(first.checked.cards.length, 2);
+  assert.equal(calls.length, 4);
+  const next = "e".repeat(40);
+  replies.push({ private: true }, listing(sha), blob(index), { content: { sha: next } });
+  first.checked.cards[1].back = "edited";
+  await exchange(options({ ...connect, data: { ...first.checked, pending: true, syncSha: sha } }));
+  const uploaded = JSON.parse(Buffer.from(JSON.parse(calls.at(-1).init.body).content, "base64"));
+  assert.equal(uploaded.cards.length, 1);
+  assert.equal(uploaded.cards[0].back, "edited");
+  assert.deepEqual(uploaded.packs, refs);
+  forgetSources();
+  replies.push({ private: true }, listing(next), blob(uploaded), blob(fixture));
+  const second = await exchange(options(connect));
+  assert.deepEqual(second.checked, first.checked);
+  assert.equal(calls.filter(({ init }) => init.method === "PUT").length, 1);
+  forgetSources();
+  replies.push({ private: true }, listing(next), blob(uploaded), new Response("", { status: 404 }));
+  await assert.rejects(exchange(options(connect)), /404/);
+  assert.equal(calls.filter(({ init }) => init.method === "PUT").length, 1);
+});

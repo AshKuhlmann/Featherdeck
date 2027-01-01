@@ -18,6 +18,12 @@ module.exports = async function speech(url) {
       const click = (name) => p.locator("[data-action=" + name + "]").first().click();
       await click("settings");
       await click("voices");
+      await p.exposeFunction("logVoice", (s) => console.log(engine.name(), s));
+      await p.evaluate(() => {
+        const status = document.querySelector("#voiceInfo");
+        new MutationObserver(() => window.logVoice(status.textContent))
+          .observe(status, { childList: true, subtree: true });
+      });
       await click("installVoice");
       await p.waitForFunction(() => /ready offline|retry|unavailable|Tap play/.test(
         document.querySelector("#voiceInfo").textContent), null, { timeout: 180000 });
@@ -26,7 +32,7 @@ module.exports = async function speech(url) {
       await p.reload();
       await click("study");
       // Reject external downloads during the second, cold start.
-      await p.route("https://**", route => route.abort());
+      await context.route("https://**", route => route.abort());
       await click("readFront");
       await p.waitForFunction(() => /Playing|unavailable/.test(document.querySelector("#speech").textContent),
         null, { timeout: 60000 });

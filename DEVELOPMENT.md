@@ -19,6 +19,7 @@ Use Node.js 24. The fast suite uses built-in Node modules and the checked-in FSR
 ```sh
 node --check docs/app.js
 TZ=America/Los_Angeles node --test tests/*.test.mjs
+python3 -B tests/import_pipeline.py
 ```
 
 The calendar tests include a daylight-saving transition in the timezone above. The offline tests simulate service worker events and cache storage. The browser suites exercise actual IndexedDB and service workers.
@@ -50,7 +51,7 @@ On Linux CI, use `npx playwright install --with-deps chromium webkit firefox`. T
 | `docs/import.js` | Delimited text parsing, Anki directives and duplicate keys |
 | `docs/remote.js` | Scoped GitHub requests, device credential wrapping and library exchange |
 | `docs/merge.js` | Three-way merge and deterministic replay of concurrent reviews |
-| `docs/sw.js` | Versioned app cache, offline requests and explicit update activation |
+| `docs/sw.js` | Versioned app cache, offline requests and safe-point update activation |
 | `docs/fsrs.js` | Vendored scheduler. Keep its license alongside it. |
 
 ## Rules for changes
@@ -73,6 +74,18 @@ The local snapshot and its pending flag commit together. An automatic exchange r
 A network operation works on a snapshot outside the UI lock. Recheck the in-memory revision and the stored revision before sending a conditional write and before committing a response. Concurrent local changes invalidate that response. Only the final local write holds the UI lock. HTTP conflicts and temporary network failures retry with backoff. A merge dispute needs user review.
 
 A remembered credential lives under its own IndexedDB key. Keep that record out of the library, recovery slot, exports, repository, logs, caches and service worker. A non-exportable browser key does not isolate mutually untrusted apps on the same origin. The visible app handles transfers. There is no guaranteed background execution while the browser is closed.
+
+## Private deck packs
+
+`tools/import_decks.py` exports a UTF-8 JSON object with format `featherdeck-pack-1`, deck metadata and notes. Each note is an array of stable key, deck ID, front, back, type and optional Korean listening text. Source IDs take precedence where available. A note with several numbered blanks produces one FSRS schedule per ordinal. The import preview is additive and skips existing cloze groups as a unit.
+
+The transport accepts legacy v1 libraries and a v2 private index. An index references immutable pack blob SHAs, carries decks and settings, and lists changed or extra cards, removed identities and review events. `docs/pack.js` reconstructs the full library before validation and three-way merge. Keep referenced packs in the private Git history. Missing or corrupt source data stops sync. Local storage, exports and recovery copies are self-contained v1 snapshots. New ordinary libraries do not require a pack server or an index.
+
+## Speech checks
+
+Run `SPEECH_ONLY=1 node tests/mobile.cjs` with the same Playwright setup to exercise real English and Korean inference, restart, both faces and narrator changes in Chromium and WebKit. This test downloads about 415 MB per engine. Use `node tests/check-voices.cjs` to inspect candidate upstream hashes when updating dependencies. Review model and runtime changes before changing pins. Also change the voice cache key and recheck memory usage on target devices.
+
+The dedicated worker loads the [MIT-licensed reference implementation](https://github.com/supertone-oss-archive/supertonic/tree/main/web) adapted in `docs/neural.js`, with [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) and Supertonic weights downloaded only by opt-in. It checks asset digests before saving them and checks the runtime before execution. The app shell and the voice cache have independent lifetimes. Keep card text out of all network requests for speech.
 
 ## Releasing an offline update
 

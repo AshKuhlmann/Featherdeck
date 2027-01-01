@@ -47,6 +47,13 @@ async function appearance(page, device, touchMode) {
     }
     if (process.env.SHOTS)
       await page.screenshot({ path: process.env.SHOTS + "/" + device + "-" + look + ".png" });
+    await hit("nav [data-action=Stats]");
+    await page.selectOption("#period", "90");
+    assert.equal(await page.locator(".heat li").count(), 90);
+    await page.selectOption("#scope", { index: 1 });
+    assert.equal(await page.locator(".forecast progress").count(), 7);
+    await checkSize(page, device + " " + look + " statistics");
+    await hit("nav [data-action=Decks]");
     await hit("[data-action=theme]");
     await page.locator("html.dark").waitFor();
     assert.equal(await root.getAttribute("data-look"), look);

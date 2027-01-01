@@ -668,7 +668,7 @@ function study() {
     return;
   }
   const c = current,
-    front = esc(c.front);
+    front = esc(c.voice && !installed() ? "What does " + c.voice + " mean?" : c.front);
   main.innerHTML += `<section class="panel study"><div class="eyebrow">${esc(deck(c.deck).name)}</div>
  <div class="text">${c.kind === "Basic" ? front : renderCloze(c)}</div>
 

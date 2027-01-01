@@ -23,19 +23,32 @@ jobs:
         run: |
           node --check docs/app.js
           node --test tests/*.test.mjs
+          python3 -B tests/import_pipeline.py
       - name: Install browser test tools
         run: |
           npm install --no-save --no-package-lock playwright@1.62.1
           npx playwright install --with-deps chromium webkit firefox
-      - name: Verify neural speech online and offline
-        if: github.ref == 'refs/heads/test/automatic-sync'
-        run: SPEECH_ONLY=1 node tests/mobile.cjs
       - name: Phone, tablet, split view and desktop browsers
         run: DEVICES_ONLY=1 node tests/mobile.cjs
       - name: Offline study and simulated GitHub sync
         run: node tests/browser.cjs
       - name: Upgrade, recovery and mobile layouts
         run: node tests/mobile.cjs
+
+  narration:
+    if: github.ref == 'refs/heads/test/automatic-sync'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install voice test browsers
+        run: |
+          npm install --no-save --no-package-lock playwright@1.62.1
+          npx playwright install --with-deps chromium webkit
       - name: Verify neural speech online and offline
-        if: github.ref == 'refs/heads/test/automatic-sync' && always()
         run: SPEECH_ONLY=1 node tests/mobile.cjs
