@@ -1,3 +1,4 @@
+import { merge } from "./merge.js";
 const $ = (q) => document.querySelector(q),
   main = $("main"),
   dialog = $("dialog");
@@ -68,12 +69,13 @@ const request = (r) =>
     r.onsuccess = () => resolve(r.result);
     r.onerror = () => reject(r.error);
   });
-async function save() {
+async function save(checkpoint = false) {
   const tx = db.transaction("library", "readwrite"),
     store = tx.objectStore("library");
   try {
     if (((await request(store.get("revision"))) || 0) !== data.rev)
       throw Error("Your library changed in another tab. Reload before saving.");
+    if (checkpoint) store.put(await request(store.get("data")), "recovery");
     store.put(data.rev + 1, "revision");
     store.put({ ...data, rev: data.rev + 1 }, "data");
     await new Promise((ok, no) => {
@@ -82,9 +84,19 @@ async function save() {
     });
     data.rev++;
   } catch (e) {
+    try {
+      tx.abort();
+    } catch {}
     data = await request(
       db.transaction("library").objectStore("library").get("data"),
     );
+    if (data) {
+      scheduler = await engine(data.ret);
+      canUndo = false;
+      shown = false;
+      current = null;
+      render();
+    }
     throw e;
   }
 }
@@ -489,6 +501,7 @@ async function rate(grade) {
     before = current.schedule,
     r = scheduler.review({ card: before, grade, now });
   data.logs.push({
+    id: uid(),
     time: +now,
     front: current.front,
     deck: deck(current.deck).name,
@@ -512,9 +525,10 @@ function settings() {
       num("newLimit", "New cards per day", 0, 99999) +
       num("limit", "Total ratings per day", 0, 99999) +
       num("remind", "Backup reminder in days (0 disables)", 0, 365) +
-      '<div class="flex">' +
+      '<div class="flex wrap">' +
       btn("backup", "Download backup") +
       btn("restore", "Restore file") +
+      btn("recovery", "Recover") +
       '</div><input id="restore" type="file" accept=".json" hidden><hr><p>Install from your browser menu using Add to Home Screen or Install app. On iPhone use Safari → Share → Add to Home Screen. Open the installed app online once and check for Ready offline.</p>',
     "Save settings",
     async (v) => {
@@ -586,8 +600,15 @@ function parseBackup(text) {
         validText(c) &&
         (!c.ordinal || range(c.ordinal, 1, 99999)),
     ) ||
+    new Set(
+      obj.logs.map(
+        (l) => l.id || [l.before?.cardId, l.time, l.grade].join(":"),
+      ),
+    ).size !== obj.logs.length ||
     !obj.logs.every(
       (l) =>
+        (!l.id || id(l.id)) &&
+        l.before?.cardId === l.after?.cardId &&
         str(l.deck) &&
         str(l.front) &&
         Number.isFinite(l.time) &&
@@ -600,9 +621,8 @@ function parseBackup(text) {
     throw Error("Invalid Featherdeck backup.");
   return obj;
 }
-async function restore(text, sha) {
-  const obj = parseBackup(text),
-    next = await engine(obj.ret);
+async function validateSchedules(obj) {
+  const next = await engine(obj.ret);
   for (const c of obj.cards)
     Array.from(
       next.preview({
@@ -610,14 +630,25 @@ async function restore(text, sha) {
         now: new Date(Math.max(Date.now(), +c.schedule.lastReviewAt)),
       }),
     );
+  return next;
+}
+async function restore(text) {
+  const obj = parseBackup(text),
+    next = await validateSchedules(obj);
   if (
     !confirm(
-      `Replace all local data (${total(data.cards.length)}, ${reviews(data.logs.length)}) with ${obj.decks.length} decks, ${total(obj.cards.length)} and ${reviews(obj.logs.length)}? Download a backup first if needed. This does not merge changes.`,
+      `Replace all local data (${total(data.cards.length)}, ${reviews(data.logs.length)}) with ${obj.decks.length} decks, ${total(obj.cards.length)} and ${reviews(obj.logs.length)}? A recovery copy will be saved in Settings.`,
     )
   )
     return;
-  data = { ...obj, rev: data.rev, backup: Date.now(), syncSha: sha || null };
-  await save();
+  data = {
+    ...obj,
+    rev: data.rev,
+    backup: Date.now(),
+    syncSha: null,
+    syncedAt: null,
+  };
+  await save(true);
   scheduler = next;
   dialog.close();
   navigate("Decks");
@@ -686,101 +717,216 @@ function importForm(id) {
 }
 let token = "";
 function syncDialog() {
+  const last = data.syncedAt
+    ? "Last sync " + new Date(data.syncedAt).toLocaleString()
+    : "This device hasn’t synced yet.";
   modal(
-    "Sync with GitHub",
-    `<div class="stack"><p>Private repository · AshKuhlmann/Featherdeck-data</p>
- <p>Download before studying on another device. Upload after reviewing. Each transfer replaces the whole library, including images and history. GitHub keeps old versions.</p>
- <p><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">Create a fine-grained token</a> for Featherdeck-data only, with Contents read and write. The app holds it in memory until you reload or disconnect.</p>
- <label>GitHub token<input type="password" autocomplete="off" id="token" placeholder="${token ? "Connected" : "github_pat_…"}"></label>
- ${btn("pull", "Download from GitHub", "primary") + btn("push", "Upload to GitHub") + btn("backup", "Save local backup") + (token ? btn("disconnect", "Disconnect") : "")}
- <p id="progress"></p></div>`,
+    "Sync",
+    `<div class="stack">
+ <p>${esc(last)}</p>
+ <p>Combine decks and reviews with your private GitHub library. Only sync when you’re online.</p>
+ <form id="connect">
+ ${
+   token
+     ? "<p>Connected to Featherdeck-data</p>"
+     : `<details><summary>Connect your GitHub account</summary>
+ <p>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">GitHub token settings</a>. Select only Featherdeck-data and set Contents to Read and write. Keep the token in your password manager. Featherdeck forgets it on reload.</p></details>
+ <input type="text" name="username" autocomplete="username" value="AshKuhlmann" hidden>
+ <label>GitHub token<input type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required id="token" placeholder="github_pat_…"></label>`
+ }
+ <button class="primary" id="syncNow">Sync now</button></form>
+ <p id="progress" role="status"></p>
+ ${btn("backup", "Download local backup") + (token ? btn("disconnect", "Disconnect") : "")}
+ <details><summary>Recovery options</summary><p>Replace this device’s library with the GitHub copy. A local recovery copy is saved first.</p>${btn("pull", "Restore from GitHub", "full")}</details></div>`,
   );
+  $("#connect").onsubmit = (e) => {
+    e.preventDefault();
+    guard(() => sync(false));
+  };
 }
-async function sync(push) {
-  token = $("#token").value.trim() || token;
-  if (!token.startsWith("github_pat_"))
-    throw Error("Enter a fine-grained GitHub token.");
+function shared(d) {
+  const { version, decks, cards, logs, ret, newLimit, limit, remind } = d;
+  return { version, decks, cards, logs, ret, newLimit, limit, remind };
+}
+async function sync(downloadOnly) {
+  const input = $("#token");
+  if (input) token = input.value.trim();
   const status = $("#progress");
-  status.textContent = "Checking repository…";
+  if (!token.startsWith("github_pat_")) {
+    token = "";
+    status.textContent = "Enter a fine-grained GitHub token.";
+    return;
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 60000);
+  status.textContent = "Checking GitHub…";
+  $("#syncNow").disabled = true;
   async function api(path, body) {
     const res = await fetch(
       "https://api.github.com/repos/AshKuhlmann/Featherdeck-data" + path,
       {
         method: body ? "PUT" : "GET",
+        signal: controller.signal,
         headers: {
           Authorization: "Bearer " + token,
           Accept: "application/vnd.github+json",
+          ...(body ? { "Content-Type": "application/json" } : {}),
         },
         cache: "no-store",
         redirect: "error",
         body: body && JSON.stringify(body),
       },
     );
-    if (!res.ok)
+    if (!res.ok) {
+      if ([401, 403, 404].includes(res.status)) token = "";
       throw Error(
-        res.status === 409
-          ? "Remote changed. Download the latest version first."
+        [409, 422].includes(res.status)
+          ? "GitHub changed during sync. Tap Sync now to retry."
           : "GitHub error " +
               res.status +
-              ". Check your token, repository access and connection.",
+              ". Check token access to Featherdeck-data and try again.",
       );
+    }
     return res.json();
   }
+  async function read(sha) {
+    if (!/^[0-9a-f]{40}$/.test(sha)) throw Error("Invalid library reference.");
+    const blob = await api("/git/blobs/" + sha);
+    const bytes = Uint8Array.from(atob(blob.content), (c) => c.charCodeAt(0));
+    return shared(
+      parseBackup(new TextDecoder("utf-8", { fatal: true }).decode(bytes)),
+    );
+  }
   try {
-    const repo = await api("");
-    if (repo.private !== true)
+    if (!navigator.onLine)
+      throw Error(
+        "You’re offline. Your cards are saved here. Sync again when connected.",
+      );
+    if ((await api("")).private !== true)
       throw Error("Sync requires a private repository.");
-    const path = "/contents/library.json",
-      file = (await api("/contents/")).find((f) => f.name === "library.json");
-    if (!push) {
-      if (!file)
-        throw Error(
-          "No library uploaded yet. Upload from your main device first.",
-        );
-      status.textContent = "Downloading…";
-      const blob = await api("/git/blobs/" + file.sha);
-      await restore(
-        new TextDecoder().decode(
-          Uint8Array.from(atob(blob.content), (c) => c.charCodeAt(0)),
-        ),
-        file.sha,
+    const file = (await api("/contents/")).find(
+      (f) => f.name === "library.json",
+    );
+    let sha = file?.sha;
+    if (!sha && (downloadOnly || data.syncSha))
+      throw Error(
+        "No library found on GitHub. Your local cards are unchanged.",
       );
-    } else {
+    let next = shared(data),
+      remote;
+    if (sha) {
+      status.textContent = "Checking changes…";
+      remote = await read(sha);
       if (
-        !confirm(
-          (file && file.sha !== data.syncSha
-            ? "Warning! Another device may have changes you haven’t downloaded. Overwrite them?\n"
-            : "") +
-            "Upload " +
-            total(data.cards.length) +
-            " and " +
-            reviews(data.logs.length) +
-            " to Featherdeck-data? This replaces the remote library.",
+        !downloadOnly &&
+        !data.syncSha &&
+        JSON.stringify(next) !== JSON.stringify(remote) &&
+        data.rev > 1
+      ) {
+        // Disconnected libraries have no trusted common ancestor. Only combine disjoint identities.
+        const existing = new Set(
+          [...remote.cards, ...remote.decks].map((x) => x.id),
+        );
+        const overlap = [...next.cards, ...next.decks].some((x) =>
+          existing.has(x.id),
+        );
+        if (overlap)
+          throw Error(
+            "These libraries share cards but have no saved sync point. Back up this device, then use Recovery options to load GitHub’s copy.",
+          );
+        if (
+          !confirm(
+            "Combine this device’s " +
+              total(next.cards.length) +
+              " with " +
+              total(remote.cards.length) +
+              " on GitHub? Both sets of decks, including starter decks, will be kept. GitHub study settings will apply.",
+          )
         )
+          return;
+        next = {
+          ...remote,
+          decks: remote.decks.concat(next.decks),
+          cards: remote.cards.concat(next.cards),
+          logs: remote.logs.concat(next.logs).sort((a, b) => a.time - b.time),
+        };
+      } else if (
+        downloadOnly ||
+        (!data.syncSha && JSON.stringify(next) !== JSON.stringify(remote))
+      ) {
+        if (
+          !confirm(
+            "Load " +
+              total(remote.cards.length) +
+              " and " +
+              reviews(remote.logs.length) +
+              " from GitHub? This replaces this device’s library. A recovery copy will be available in Settings.",
+          )
+        )
+          return;
+        next = remote;
+      } else if (data.syncSha && sha !== data.syncSha) {
+        const base = await read(data.syncSha);
+        // Use the active retention setting for concurrent reviews.
+        const target = next.ret === base.ret ? remote.ret : next.ret;
+        next = merge(base, next, remote, await engine(target));
+      }
+    } else if (
+      !confirm(
+        "Save " +
+          total(next.cards.length) +
+          " and " +
+          reviews(next.logs.length) +
+          " to your private Featherdeck-data repository? GitHub retains previous versions.",
       )
-        return;
-      status.textContent = "Uploading…";
-      const bytes = new TextEncoder().encode(
-        JSON.stringify({ ...data, syncSha: null }),
-      );
+    )
+      return;
+    const json = JSON.stringify(next);
+    const checked = parseBackup(json),
+      newEngine = await validateSchedules(checked);
+    const changed = json !== JSON.stringify(shared(data));
+    if (json !== JSON.stringify(remote)) {
+      status.textContent = "Saving to GitHub…";
+      const bytes = new TextEncoder().encode(json);
       if (bytes.length > 95000000)
         throw Error("Library too large for GitHub sync. Use file backup.");
       let raw = "";
       for (let i = 0; i < bytes.length; i += 16384)
         raw += String.fromCharCode(...bytes.subarray(i, i + 16384));
-      const result = await api(path, {
-        message: "Save Featherdeck library",
-        sha: file?.sha,
+      const result = await api("/contents/library.json", {
+        message: "Sync Featherdeck library",
+        sha,
         content: btoa(raw),
       });
-      data.syncSha = result.content.sha;
-      data.backup = Date.now();
-      await save();
-      dialog.close();
-      toast("Library uploaded");
+      sha = result.content.sha;
     }
+    data = {
+      ...checked,
+      dark: data.dark,
+      rev: data.rev,
+      syncSha: sha,
+      syncedAt: Date.now(),
+      backup: Date.now(),
+    };
+    await save(changed);
+    scheduler = newEngine;
+    navigate("Decks");
+    toast(
+      "Synced · " +
+        total(data.cards.length) +
+        " · " +
+        reviews(data.logs.length),
+    );
+  } catch (err) {
+    const msg =
+      err instanceof TypeError || controller.signal.aborted
+        ? "Sync interrupted. Your local data is safe. Retry when connected."
+        : err.message;
+    if (!token) syncDialog();
+    $("#progress").textContent = msg;
   } finally {
-    status.textContent = "";
+    clearTimeout(timeout);
+    if ($("#syncNow")) $("#syncNow").disabled = false;
   }
 }
 function navigate(p, id = "") {
@@ -870,9 +1016,18 @@ async function action(a, id) {
       return $("#restore").click();
     case "sync":
       return syncDialog();
-    case "push":
     case "pull":
-      return sync(a === "push");
+      return sync(true);
+    case "recovery": {
+      const previous = await request(
+        db.transaction("library").objectStore("library").get("recovery"),
+      );
+      if (!previous)
+        throw Error(
+          "No recovery copy yet. A copy is saved before sync or restore replaces local data.",
+        );
+      return restore(JSON.stringify(previous));
+    }
     case "disconnect":
       token = "";
       return syncDialog();
@@ -889,12 +1044,16 @@ async function guard(fn) {
     busy = false;
   }
 }
+dialog.oncancel = (e) => {
+  if (busy) e.preventDefault();
+};
 document.onclick = (e) => {
   const b = e.target.closest("[data-action]");
   if (b) guard(() => action(b.dataset.action, b.dataset.id));
 };
 document.onkeydown = (e) => {
   if (
+    busy ||
     dialog.open ||
     e.repeat ||
     e.altKey ||

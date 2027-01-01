@@ -438,3 +438,19 @@ a {
     gap: 2px;
   }
 }
+summary {
+  cursor: pointer;
+  min-height: 44px;
+  color: var(--green);
+  font-weight: 600;
+}
+button:disabled {
+  opacity: 0.6;
+}
+#progress:empty {
+  display: none;
+}
+#progress {
+  font-weight: 600;
+  color: var(--green);
+}

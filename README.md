@@ -36,8 +36,11 @@ No sign-in is required to study. Cards, media, settings and review history live 
 This deployment targets the owner's private GitHub repository `AshKuhlmann/Featherdeck-data`. Forks should change that path in docs/app.js. **Never put tokens or deck backups in this public repository.**
 
 1. [Create a fine-grained token](https://github.com/settings/personal-access-tokens/new) with an expiration, only the private Featherdeck-data repository selected, and Contents set to Read and write. Store it in a password manager. Paste it only into the app's Sync dialog. The app keeps it in memory until disconnect or reload.
-2. On your main device choose **Sync → Upload**. On another device choose **Sync → Download** before studying, then **Upload** when done.
-3. Transfers replace the entire library. They do not merge. Back up first if both devices changed. Upload checks the last known remote file version and warns on changes. The app caps uploads at 95 MB of JSON. GitHub retains previous versions in commit history.
+2. On your main device choose **Sync → Sync now**. Confirm the first upload. On a new device sync before adding cards to load the existing library. If both devices have already been used and their decks are independent, the app offers to combine them, including any duplicate starter decks.
+3. Tap **Sync now** after studying or when switching devices. The app compares both libraries against their last common GitHub file. It combines independent changes and replays concurrent ratings of the same card through FSRS in time order. Keep your device clocks accurate. The theme stays local. A network interruption can leave the upload complete but unconfirmed, so retry sync before making changes.
+4. If two devices edited the same card differently, sync pauses. Make a backup on each device. Reconcile the conflicting edits or use **Sync → Recovery options → Restore from GitHub** to explicitly replace this device's copy. **Settings → Recover** restores the most recent automatic local copy from before a replacement. This single recovery slot is overwritten by the next replacement. A file restore resets the sync connection to avoid treating an old backup as current.
+
+The app caps uploads at 95 MB of JSON. GitHub retains previous versions in commit history. The token only goes to the GitHub API. It is excluded from backups and local app storage.
 
 No analytics or third-party assets. GitHub Pages serves the app, and GitHub's API handles optional sync. Hosting providers receive normal web requests. Other sites on the same GitHub Pages origin share browser storage. Only host trusted projects there.
 
@@ -46,3 +49,7 @@ No analytics or third-party assets. GitHub Pages serves the app, and GitHub's AP
 Serve the docs folder with `python3 -m http.server 8080 --directory docs` and open http://localhost:8080/. No build or CDN needed. GitHub Pages serves main /docs. Bump the service worker cache version in docs/sw.js when changing assets. Close old tabs and reopen online to activate updates. The bundled scheduler has its own MIT license in docs/FSRS-LICENSE.txt.
 
 Anki package import and personalized scheduler training are outside this version.
+
+## Browser tests
+
+With Node.js and Playwright installed, run `npx playwright install chromium webkit` and `node tests/browser.cjs` from the repository root. The suite runs a local HTTP server, creates isolated mobile browser contexts and intercepts GitHub calls with a temporary in-memory repository. It covers offline study, sync after simultaneous reviews, failed transfers, a private-repository check, edit conflicts, local recovery and CSV import. No GitHub credentials are needed.
