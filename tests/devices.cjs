@@ -57,6 +57,8 @@ async function touch(browser, url, name, profile, width, height) {
     await checkSize(p, name + " portrait answer");
     await p.locator(".ratings button").nth(2).tap();
     await tap("undo");
+    // Show answer is already visible on the next question during the write.
+    await button("undo").waitFor({ state: "hidden" });
     await button("show").waitFor();
     assert.equal(await p.innerText(".study .text"), question);
     await tap("Browse");

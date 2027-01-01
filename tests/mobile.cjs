@@ -72,13 +72,20 @@ async function run(engine, url) {
       await p.waitForFunction(
         async () => !!(await navigator.serviceWorker.ready).waiting,
       );
-      await p.close();
-      await open();
+      // Opening another client while the last one closes can still load the
+      // old document. Exercise the explicit upgrade and its reload first.
+      await Promise.all([
+        p.waitForEvent("load"),
+        click("update"),
+      ]);
+      await p.waitForSelector("body>footer:has-text('Ready offline')");
       await p.waitForFunction(async () => {
         const names = await caches.keys();
         return !names.includes("featherdeck-v1-3") &&
           !!(await caches.match("./study.js"));
       });
+      await p.close();
+      await open();
     }
     await click("History");
     assert.match(await p.innerText("main"), /Canada/);

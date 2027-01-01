@@ -6,10 +6,16 @@ A lightweight, offline-first flashcard app with FSRS spaced repetition that runs
 
 ## Install and study
 
-1. Open the site in Safari on iPhone or Chrome on Android. Use Share → Add to Home Screen on iPhone or the browser menu → Install app / Add to Home screen on Android.
-2. Open the installed app online until **Ready offline** appears. Use that same installed app each time. Browser profiles and standalone apps can have separate storage. Test with airplane mode before leaving Wi-Fi.
+Use Featherdeck in a current browser with JavaScript and IndexedDB enabled. The layout follows your available window, including landscape orientation and narrow iPad windows. Installation is optional.
+
+1. **iPhone, iPad or iPad mini** — Open [Featherdeck](https://ashkuhlmann.github.io/Featherdeck/) in Safari. Tap **Share → Add to Home Screen**. If offered, turn on **Open as Web App**, then tap **Add**. On other devices, use the browser’s install option or bookmark the page.
+2. Open the app online and wait for **Ready offline** before disconnecting. When offline caching is unavailable, keep using the browser online. Use the same browser profile or Home Screen icon each time. Before switching, download a backup. Installed apps and browser tabs can keep separate libraries.
 3. Try a starter deck or choose **New deck** and **Add card**. Use the three dots for deck actions. **Settings → Remove unused sample decks** removes only matching example decks without reviews.
 4. Recall the answer, reveal it, then choose Again for a missed answer, Hard for difficult recall, Good for normal recall or Easy for effortless recall. Use Undo for the last rating in a session.
+
+**Moving between devices** — Cards stay on the device where you created them. For a one-time move, download a backup and restore it on the other device. For regular switching, use [manual sync](#optional-manual-sync) after studying and before starting elsewhere. An app update alone does not transfer cards.
+
+**Updates** — Finish your current review, then tap **Update available** at the bottom of the page while online. Reopen the app and check **History**. If the old interface remains, close any other Featherdeck windows and reload. Keep your site data.
 
 The bundled [ts-fsrs 6.0.1](https://www.npmjs.com/package/ts-fsrs/v/6.0.1) scheduler uses FSRS-7 with 1 and 10 minute learning steps and a 10 minute relearning step. Settings apply to future ratings. Daily new and total rating caps are shared across decks and reset at local midnight. A deck shows its availability if studied next. The overall queue applies the shared caps once.
 

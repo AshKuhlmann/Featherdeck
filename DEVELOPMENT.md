@@ -23,18 +23,20 @@ TZ=America/Los_Angeles node --test tests/*.test.mjs
 
 The calendar tests include a daylight-saving transition in the timezone above. The offline tests simulate service worker events and cache storage. The browser suites exercise actual IndexedDB and service workers.
 
-Install the test runner locally and run both suites from a full Git checkout. They start their own loopback servers on free ports.
+Install the test runner locally and run the browser suites from a full Git checkout. They start their own loopback servers on free ports.
 
 ```sh
 npm install --no-save --no-package-lock playwright@1.62.1
-npx playwright install chromium webkit
+npx playwright install chromium webkit firefox
+DEVICES_ONLY=1 node tests/mobile.cjs
 node tests/browser.cjs
 node tests/mobile.cjs
 ```
 
-On Linux CI, use `npx playwright install --with-deps chromium webkit`. The [workflow](.github/workflows/test.yml) checks out full history. The upgrade fixture reads release `1fc34ad` with `git show`. A source ZIP or shallow checkout may lack it.
+On Linux CI, use `npx playwright install --with-deps chromium webkit firefox`. The [workflow](.github/workflows/test.yml) checks out full history. The upgrade fixture reads release `1fc34ad` with `git show`. A source ZIP or shallow checkout may lack it.
 
 - **Browser suite** runs isolated devices with a simulated GitHub API. It covers offline study, concurrent ratings, retries after interrupted writes, conflicting edits, private repository enforcement and recovery. Use the built-in test token only.
+- **Device suite** checks desktop keyboard navigation in Chromium, WebKit and Firefox, and touch interactions in Chromium and WebKit. It rotates iPhone, iPad mini and iPad viewports while studying and editing, checks a 320 CSS pixel split view, and verifies persistence after reload.
 - **Mobile suite** covers the prior release upgrade, card entry, images, cloze, undo, 1,500-row import, storage failure, stale tabs, backup restoration, long review history and narrow layouts.
 - **Manual check** on a phone or tablet should include installing from the browser, opening in airplane mode, downloading a backup and restoring it in a fresh profile. A desktop emulator cannot verify the device’s file picker or installed-app storage behavior.
 
