@@ -1,0 +1,33 @@
+name: Test Featherdeck
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: America/Los_Angeles
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check app syntax and run unit tests
+        run: |
+          node --check docs/app.js
+          node --test tests/*.test.mjs
+      - name: Install browser test tools
+        run: |
+          npm install --no-save --no-package-lock playwright@1.62.1
+          npx playwright install --with-deps chromium webkit
+      - name: Offline study and simulated GitHub sync
+        run: node tests/browser.cjs
+      - name: Upgrade, recovery and mobile layouts
+        run: node tests/mobile.cjs

@@ -1,6 +1,6 @@
 # Featherdeck
 
-[Open Featherdeck](https://ashkuhlmann.github.io/Featherdeck/)
+[Open Featherdeck](https://ashkuhlmann.github.io/Featherdeck/) · [Run locally and test](DEVELOPMENT.md) · [Back up and restore](#protect-your-library)
 
 A lightweight, offline-first flashcard app with FSRS spaced repetition that runs in your browser and keeps your data on your device.
 
@@ -13,11 +13,13 @@ A lightweight, offline-first flashcard app with FSRS spaced repetition that runs
 
 The bundled [ts-fsrs 6.0.1](https://www.npmjs.com/package/ts-fsrs/v/6.0.1) scheduler uses FSRS-7 with 1 and 10 minute learning steps and a 10 minute relearning step. Settings apply to future ratings. Daily new and total rating caps are shared across decks and reset at local midnight. A deck shows its availability if studied next. The overall queue applies the shared caps once.
 
+**History** shows the last seven calendar days and your review log, newest first. A first rating counts as new. Each later rating counts as a repeat, including a second attempt on the same day. Choose **Show more** for the next 50 reviews. The dates follow the device’s local time.
+
 **Keys** — Space reveals, 1–4 rate, Z undoes, D opens decks, B opens Browse, A adds a card outside study.
 
 ## Cards and imports
 
-Use plain text with an optional front image (PNG, JPEG, WebP, GIF). Use double braces like `The sky is {{blue}}` or numbered clozes like `{{c1::Mercury}} is closest to the {{c2::Sun::star}}`. Each distinct number creates a card. Editing a numbered note updates siblings. Deleting a card retains review history.
+Use plain text with an optional front image (PNG, JPEG, WebP, GIF). Use double braces like `The sky is {{blue}}` or numbered clozes like `{{c1::Mercury}} is closest to the {{c2::Sun::star}}`. Each distinct number creates a card. Editing a numbered note updates siblings. Deleting a card retains review history. If an edit removes a numbered card, **Settings → Recover** can bring back the library from immediately before the edit. This replaces any changes you made since then.
 
 Choose **Save & add another** to keep entering cards in the same deck. For a cloze, select part of the front and tap **Hide selected text** to number it automatically.
 
@@ -35,6 +37,14 @@ Front,Back,Type
 
 No sign-in is required to study. Cards, media, settings and review history live in IndexedDB on this device. Clearing site data, storage eviction, or losing your phone can erase them. Avoid private browsing. Use **Settings → Download backup** regularly (or **Share or save file → Save to Files** on supported phones) and keep the JSON file somewhere safe. Restore replaces the local library after confirmation. The file is unencrypted. Reminders appear on the deck screen.
 
+### Restore a backup
+
+1. Download a current backup first. Choose **Settings → Restore file**, then select the Featherdeck JSON file.
+2. Check the incoming deck, card and review counts. Cancel if they look wrong. A damaged or incompatible file can fail validation before this prompt.
+3. After restoring, check **History** and open a familiar card. Use **Settings → Recover** immediately if you chose the wrong file.
+
+There is one automatic recovery slot. A later deletion, edit that removes cards, restore or sync replacement can overwrite it. Keep a separate downloaded copy. A file restore clears the saved sync point. If GitHub still holds a related collection, the app pauses instead of guessing which edits to keep.
+
 ### Optional manual sync
 
 This deployment targets the owner's private GitHub repository `AshKuhlmann/Featherdeck-data`. Forks should change that path in docs/app.js. **Never put tokens or deck backups in this public repository.**
@@ -50,12 +60,8 @@ No analytics or third-party assets. GitHub Pages serves the app, and GitHub's AP
 
 ## Development
 
-Serve the docs folder with `python3 -m http.server 8080 --directory docs` and open http://localhost:8080/. No build or CDN needed. GitHub Pages serves main /docs. Bump the service worker cache version in docs/sw.js when changing assets. Close old tabs and reopen online to activate updates. The bundled scheduler has its own MIT license in docs/FSRS-LICENSE.txt.
+Serve the static app from the repository root with `python3 -m http.server 8080 --bind 127.0.0.1 --directory docs`. Open [the local app](http://127.0.0.1:8080/). Run `node --test tests/*.test.mjs` with Node.js 24 for the dependency-free checks.
+
+See [DEVELOPMENT.md](DEVELOPMENT.md) for browser tests, the project structure and the offline release checklist. The bundled scheduler is distributed under its [MIT license](docs/FSRS-LICENSE.txt).
 
 Anki package import and personalized scheduler training are outside this version.
-
-## Browser tests
-
-With Node.js and Playwright installed, run `npx playwright install chromium webkit`, `node tests/browser.cjs` and `node tests/mobile.cjs` from the repository root. The suite runs a local HTTP server, creates isolated mobile browser contexts and intercepts GitHub calls with a temporary in-memory repository. It covers offline study, sync after simultaneous reviews, failed transfers, a private-repository check, edit conflicts, local recovery and CSV import. No GitHub credentials are needed.
-
-The mobile suite uses the prior release from Git history (commit 2ed0cf1) to test upgrading an installed library. It also tests storage exhaustion, retry, invalid backups, 1,500 imported rows, sample cleanup, stale tabs, a backup round trip with an image and layouts from 320 to 430 CSS pixels. It needs a clone with that commit in history.

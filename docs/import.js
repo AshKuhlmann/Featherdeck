@@ -18,7 +18,13 @@ export function notes(source) {
     ["semicolon", ";"],
     ["pipe", "|"],
   ]);
-  const first = text.split("\n", 1)[0].replace(/"(?:[^"]|"")*"/g, "");
+  // Detect delimiters outside quotes, including a multiline first field.
+  let first = "", inQuotes = false;
+  for (const ch of text.trimStart()) {
+    if (ch === '"') inQuotes = !inQuotes;
+    else if (!inQuotes && ch === "\n") break;
+    else if (!inQuotes) first += ch;
+  }
   const explicit = headers.get("separator")?.toLowerCase();
   const sep = explicit
     ? separators.get(explicit)
@@ -73,6 +79,8 @@ export function notes(source) {
     rows.shift();
   if (!rows.length) throw Error("This file has no cards.");
   const tags = Number(headers.get("tags column"));
+  if (headers.has("tags column") && (!Number.isInteger(tags) || tags < 1))
+    throw Error("The tags column must be a positive column number.");
   const html = headers.get("html")?.toLowerCase() === "true";
   function plain(value) {
     if (!html) return value;
@@ -91,6 +99,8 @@ export function notes(source) {
   }
   return rows.map((fields, i) => {
     const cols = fields.filter((_, idx) => idx + 1 !== tags);
+    if (!cols.length || (tags && tags > fields.length))
+      throw Error("Check the tags column in entry " + (i + 1) + ".");
     const [a, b = "", kind = ""] = cols;
     const front = plain(a),
       back = plain(b);

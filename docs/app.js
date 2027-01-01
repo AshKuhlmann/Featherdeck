@@ -1,3 +1,7 @@
+import {
+  cloze, ordinals, parseBackup, parts, shared, validImage, validText,
+} from "./library.js";
+import { activity, plan } from "./study.js";
 import { notes, fingerprint } from "./import.js";
 import { merge } from "./merge.js";
 const $ = (q) => document.querySelector(q),
@@ -216,22 +220,6 @@ function seed() {
       data.cards.push(card(id, a, b, b ? "Basic" : "Cloze"));
   }
 }
-function queue(deckId) {
-  const today = data.logs.filter((l) => day(l.time) === day(Date.now()));
-  const left = Math.max(
-    0,
-    data.newLimit - today.filter((l) => !l.before.reps).length,
-  );
-  const due = data.cards
-    .filter(
-      (c) => (!deckId || c.deck === deckId) && c.schedule.dueAt <= new Date(),
-    )
-    .sort((a, b) => a.schedule.dueAt - b.schedule.dueAt);
-  return [
-    ...due.filter((c) => c.schedule.reps),
-    ...due.filter((c) => !c.schedule.reps).slice(0, left),
-  ].slice(0, Math.max(0, data.limit - today.length));
-}
 const deck = (id) => data.decks.find((d) => d.id === id);
 const reviews = (n) => n + " review" + (n === 1 ? "" : "s");
 const total = (n) => n + " card" + (n === 1 ? "" : "s");
@@ -251,21 +239,14 @@ function render() {
     tool("theme", data.dark ? "sun" : "moon", "Toggle theme") +
     tool("settings", "Settings", "Settings and backups") +
     "</div>";
+  $("nav .active")?.setAttribute("aria-current", "page");
   showStatus();
   if (page === "Decks") home();
   if (page === "Browse") browse();
   if (page === "History") historyView();
   if (page === "Study") study();
 }
-function upcoming(id) {
-  let next = Infinity,
-    limited = false;
-  const now = Date.now();
-  for (const c of data.cards) {
-    if (id && c.deck !== id) continue;
-    if (+c.schedule.dueAt <= now) limited = true;
-    else next = Math.min(next, +c.schedule.dueAt);
-  }
+function nextReview({ next, limited, now }) {
   if (limited) return "Daily limit reached · Resets at midnight";
   if (!Number.isFinite(next)) return "No cards scheduled";
   return (
@@ -283,17 +264,18 @@ function upcoming(id) {
   );
 }
 function home() {
-  const q = queue(),
+  const { decks, queue, upcoming } = plan(data),
+    q = queue(),
     n = q.filter((c) => !c.schedule.reps).length;
   main.innerHTML = `<section class="hero"><div class="eyebrow">${new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</div>
  <h1>${q.length ? total(q.length) + " due" : data.cards.length ? "All caught up" : "Ready to learn?"}</h1>
- <p>${q.length ? n + " new &nbsp; · &nbsp; " + (q.length - n) + " to review" : data.cards.length ? esc(upcoming()) : "Create your first cards to get started."}</p>
+ <p>${q.length ? n + " new &nbsp; · &nbsp; " + (q.length - n) + " to review" : data.cards.length ? esc(nextReview(upcoming())) : "Create your first cards to get started."}</p>
  ${q.length ? btn("study", "Study now " + icon("arrow"), "primary") : btn(data.decks.length ? "add" : "new", icon("plus") + (data.decks.length ? "Add card" : "New deck"), "primary")}</section>
  ${data.remind && Date.now() - data.backup >= 86400000 * data.remind ? btn("backup", "Time for a backup · Download now", "full") : ""}
  ${heading("Your decks", '<div class="flex wrap">' + (data.decks.length ? btn("add", "Add card", "plain") : "") + btn("new", icon("plus") + "New deck") + "</div>")}
  <section class="panel">${data.decks
    .map((d) => {
-     const count = queue(d.id).length;
+     const { available: count, total: size } = decks.get(d.id);
      return (
        '<div class="row">' +
        btn(
@@ -302,7 +284,7 @@ function home() {
            "<span>" +
            esc(d.name) +
            "<small>" +
-           total(data.cards.filter((c) => c.deck === d.id).length) +
+           total(size) +
            "</small></span>",
          "open",
          d.id,
@@ -337,11 +319,11 @@ function form(title, body, submit, run) {
   $("form").onsubmit = (e) => {
     e.preventDefault();
     guard(async () => {
-      const message = await run(Object.fromEntries(new FormData(e.target)));
-      await save();
+      const result = await run(Object.fromEntries(new FormData(e.target)));
+      await save(result?.checkpoint);
       dialog.close();
       render();
-      if (message) toast(message);
+      if (result?.message) toast(result.message);
       if (e.submitter?.id === "another") {
         const { deck, kind } = e.target.elements;
         editor(deck.value);
@@ -415,10 +397,11 @@ function browse() {
   results();
 }
 function results(max = 50) {
+  const term = query.trim().toLowerCase();
   const matches = data.cards.filter(
     (c) =>
       (!filter || filter === c.deck) &&
-      (c.front + " " + c.back).toLowerCase().includes(query.toLowerCase()),
+      (c.front + " " + c.back).toLowerCase().includes(term),
   );
   $("#results").innerHTML =
     matches
@@ -440,7 +423,10 @@ function results(max = 50) {
           ) +
           "</div>",
       )
-      .join("") || '<p class="row">No cards here yet.</p>';
+      .join("") ||
+    (term
+      ? '<p class="row">No matching cards. Try another search.</p>'
+      : '<p class="row">No cards here yet. Add a card or import a file to begin.</p>');
   if (matches.length > max)
     $("#results").insertAdjacentHTML(
       "beforeend",
@@ -452,15 +438,6 @@ function results(max = 50) {
       ),
     );
 }
-const cloze = /\{\{([^{}]+)\}\}/g;
-const validText = (c) =>
-  c.front.trim() &&
-  (c.kind === "Cloze"
-    ? !!c.front.match(cloze)
-    : c.kind === "Basic" && c.back.trim());
-const validImage = (s) =>
-  s === "" ||
-  /^data:image\/(png|jpeg|gif|webp);base64,[a-zA-Z0-9+/]+=*$/.test(s);
 function editor(id, c) {
   if (!data.decks.length) return deckForm("");
   form(
@@ -486,16 +463,9 @@ function editor(id, c) {
           r.readAsDataURL(v.pic);
         });
       if (!validImage(image)) throw Error("Use PNG, JPEG, GIF or WebP.");
-      const item = card(v.deck, v.front, v.back, v.kind);
-      Object.assign(item, {
-        deck: v.deck,
-        front: v.front,
-        back: v.back,
-        kind: v.kind,
-        image,
-      });
-      if (c)
-        updateNote(c, {
+      let checkpoint = false;
+      if (c) {
+        checkpoint = updateNote(c, {
           deck: v.deck,
           front: v.front,
           back: v.back,
@@ -504,9 +474,13 @@ function editor(id, c) {
           group: v.kind === "Cloze" ? c.group : undefined,
           ordinal: undefined,
         });
-      else data.cards.push(...expand(item));
+      } else {
+        const item = card(v.deck, v.front, v.back, v.kind);
+        item.image = image;
+        data.cards.push(...expand(item));
+      }
       if (filter) filter = v.deck;
-      return "Card saved";
+      return { message: "Card saved", checkpoint };
     },
   );
   if (!c)
@@ -520,9 +494,25 @@ function editor(id, c) {
   };
   kind.onchange();
 }
+function activityPanel() {
+  const { week, today, introduced } = activity(data.logs);
+  const peak = Math.max(1, ...week.map((d) => d.count));
+  const sum = week.reduce((n, d) => n + d.count, 0);
+  const bars = week.map(({ date, count }) => {
+    const day = date.toLocaleDateString([], { weekday: "short" });
+    return `<li><strong>${count}</strong>
+      <progress aria-label="${esc(day)} reviews" max="${peak}" value="${count}"></progress>
+      ${esc(day)}</li>`;
+  });
+  return `<section class="panel activity" aria-label="Study activity">
+    <h3>${reviews(sum)} in the last 7 days</h3>
+    <p>${today} today · ${introduced} new · ${today - introduced} repeat</p>
+    <ol>${bars.join("")}</ol></section>`;
+}
 function historyView(max = 50) {
   main.innerHTML =
     heading("Review history", btn("backup", "Back up")) +
+    activityPanel() +
     '<section class="panel">' +
     data.logs
       .slice(-max)
@@ -543,9 +533,15 @@ function historyView(max = 50) {
       )
       .join("") +
     "</section>" +
-    (data.logs.length
-      ? ""
-      : "<p>Reviews will appear here after you rate a card.</p>");
+    (data.logs.length > max
+      ? btn(
+          "moreHistory",
+          "Show more · " + max + " of " + data.logs.length,
+          "full",
+          max + 50,
+        )
+      : "") +
+    (data.logs.length ? "" : "<p>Reviews will appear here after you rate a card.</p>");
 }
 function interval(ms) {
   const m = ms / 60000;
@@ -557,9 +553,9 @@ function interval(ms) {
 }
 let sessionStart = 0;
 function study() {
-  const q = queue(filter);
-  if (shown && current && q.includes(current))
-    q.unshift(q.splice(q.indexOf(current), 1)[0]);
+  const { queue, upcoming } = plan(data);
+  const q = queue(filter, current);
+  if (current !== q[0]) shown = false;
   current = q[0];
   const completed = Math.max(0, data.logs.length - sessionStart);
   const fresh = q.filter((c) => !c.schedule.reps).length,
@@ -582,7 +578,7 @@ function study() {
   if (!current) {
     shown = false;
     main.innerHTML +=
-      `<div class="panel study"><div class="eyebrow">${reviews(completed)}</div><h2>Session complete</h2><br><p>${esc(upcoming(filter))}</p>` +
+      `<div class="panel study"><div class="eyebrow">${reviews(completed)}</div><h2>Session complete</h2><br><p>${esc(nextReview(upcoming(filter)))}</p>` +
       btn("Decks", "Return to decks", "full") +
       "</div>";
     return;
@@ -635,6 +631,7 @@ async function rate(grade) {
   window.scrollTo(0, 0);
   shown = false;
   canUndo = true;
+  current = null;
   study();
 }
 function settings() {
@@ -671,7 +668,9 @@ function settings() {
   );
   $("#restore").onchange = (e) =>
     guard(async () => {
-      if (e.target.files[0]) await restore(await e.target.files[0].text());
+      const file = e.target.files[0];
+      e.target.value = "";
+      if (file) await restore(await file.text());
     });
 }
 function backupFile() {
@@ -688,76 +687,6 @@ function backup() {
   a.download = file.name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-}
-function parseBackup(text) {
-  const obj = JSON.parse(text, (k, v) =>
-    ["lastReviewAt", "dueAt", "reviewTime"].includes(k) && v !== null
-      ? new Date(v)
-      : v,
-  );
-  const id = (s) => typeof s === "string" && /^[a-z0-9-]+$/i.test(s);
-  const str = (s) => typeof s === "string";
-  const range = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
-  const schedule = (s) =>
-    s &&
-    id(s.cardId) &&
-    Number.isFinite(+s.dueAt) &&
-    s.dueAt instanceof Date &&
-    (s.lastReviewAt === null ||
-      (s.lastReviewAt instanceof Date && Number.isFinite(+s.lastReviewAt))) &&
-    [
-      "stability",
-      "stabilityFast",
-      "difficulty",
-      "reps",
-      "lapses",
-      "scheduledDays",
-      "learningStep",
-      "state",
-    ].every((k) => Number.isFinite(s[k]));
-  if (
-    obj.version !== 1 ||
-    !["cards", "decks", "logs"].every((k) => Array.isArray(obj[k])) ||
-    !range(obj.ret, 70, 99) ||
-    !range(obj.limit, 0, 99999) ||
-    !range(obj.newLimit, 0, 99999) ||
-    !range(obj.remind, 0, 365) ||
-    !obj.decks.every((d) => id(d.id) && str(d.name) && range(d.color, 0, 3)) ||
-    !["cards", "decks"].every(
-      (k) => new Set(obj[k].map((o) => o.id)).size === obj[k].length,
-    ) ||
-    !obj.cards.every(
-      (c) =>
-        obj.decks.some((d) => d.id === c.deck) &&
-        schedule(c.schedule) &&
-        c.id === c.schedule.cardId &&
-        str(c.image) &&
-        validImage(c.image) &&
-        str(c.front) &&
-        str(c.back) &&
-        validText(c) &&
-        (!c.ordinal || range(c.ordinal, 1, 99999)),
-    ) ||
-    new Set(
-      obj.logs.map(
-        (l) => l.id || [l.before?.cardId, l.time, l.grade].join(":"),
-      ),
-    ).size !== obj.logs.length ||
-    !obj.logs.every(
-      (l) =>
-        (!l.id || id(l.id)) &&
-        l.before?.cardId === l.after?.cardId &&
-        str(l.deck) &&
-        str(l.front) &&
-        Number.isFinite(l.time) &&
-        range(l.grade, 1, 4) &&
-        schedule(l.before) &&
-        schedule(l.after) &&
-        l.revlog,
-    )
-  )
-    throw Error("Invalid Featherdeck backup.");
-  return obj;
 }
 async function validateSchedules(obj) {
   const next = await engine(obj.ret);
@@ -804,6 +733,7 @@ function importForm(id) {
       '</select></label><p>Choose a CSV, TSV or Anki text export. Use Front, Back and optionally Type. Images and scheduling aren’t included.</p><label>Card file<input name="file" required type="file" accept=".csv,.tsv,.txt,text/csv,text/plain,text/tab-separated-values"></label><div id="preview" aria-live="polite"></div>',
     "Import cards",
     (v) => {
+      update();
       if (!selected?.length) throw Error("Preview your file first.");
       const items = selected.flatMap((n) =>
         expand(card(v.deck, n.front, n.back, n.kind)),
@@ -812,7 +742,7 @@ function importForm(id) {
       filter = v.deck;
       page = "Browse";
       query = "";
-      return total(items.length) + " imported";
+      return { message: total(items.length) + " imported" };
     },
   );
   const file = $("[name=file]"),
@@ -918,10 +848,6 @@ function syncDialog() {
     e.preventDefault();
     guard(() => sync(false));
   };
-}
-function shared(d) {
-  const { version, decks, cards, logs, ret, newLimit, limit, remind } = d;
-  return { version, decks, cards, logs, ret, newLimit, limit, remind };
 }
 async function ensureCurrent() {
   const latest = await request(
@@ -1106,6 +1032,7 @@ async function sync(downloadOnly) {
       err instanceof TypeError || controller.signal.aborted
         ? "Sync interrupted. Your local data is safe. Retry when connected."
         : err.message;
+    if (!dialog.open) throw err;
     if (!token) syncDialog();
     $("#progress").textContent = msg;
   } finally {
@@ -1116,6 +1043,7 @@ async function sync(downloadOnly) {
 function navigate(p, id = "") {
   $("output").hidden = true;
   window.scrollTo(0, 0);
+  current = null;
   page = p;
   filter = id;
   query = "";
@@ -1225,6 +1153,7 @@ async function action(a, id) {
       sessionStart = data.logs.length;
       return navigate("Study", id);
     case "show":
+      if (!current) return;
       shown = true;
       return study();
     case "rate":
@@ -1232,7 +1161,8 @@ async function action(a, id) {
     case "undo":
       if (canUndo) {
         const l = data.logs.pop();
-        data.cards.find((c) => c.id === l.before.cardId).schedule = l.before;
+        current = data.cards.find((c) => c.id === l.before.cardId);
+        current.schedule = l.before;
         await save();
         canUndo = false;
         shown = false;
@@ -1256,7 +1186,7 @@ async function action(a, id) {
       );
       if (!previous)
         throw Error(
-          "No recovery copy yet. A copy is saved before sync or restore replaces local data.",
+          "No recovery copy yet. A copy is saved before a deletion, restore or sync replacement.",
         );
       return restore(JSON.stringify(previous));
     }
@@ -1296,6 +1226,7 @@ document.onkeydown = (e) => {
   )
     return;
   const k = e.key.toLowerCase();
+  if (k === " " && e.target.closest("button,summary")) return;
   if (page === "Study" && k === " " && current && !shown) {
     e.preventDefault();
     guard(() => action("show"));
@@ -1349,6 +1280,8 @@ async function checkOffline() {
               "fsrs.js",
               "merge.js",
               "import.js",
+              "library.js",
+              "study.js",
             ].map((file) => cache.match(file)),
           )
         ).every(Boolean);
@@ -1392,15 +1325,6 @@ window.addEventListener("DOMContentLoaded", () =>
     console.error(err);
   }),
 );
-function parts(text) {
-  const match = /^c([1-9]\d{0,4})::(.+?)(?:::(.+))?$/s.exec(text);
-  return match
-    ? { n: +match[1], answer: match[2], hint: match[3] }
-    : { n: 1, answer: text };
-}
-function ordinals(c) {
-  return [...new Set([...c.front.matchAll(cloze)].map((m) => parts(m[1]).n))];
-}
 function expand(c) {
   if (c.kind === "Basic") return [c];
   const group = c.group || uid();
@@ -1426,15 +1350,6 @@ function updateNote(original, values) {
     ? data.cards.filter((x) => x.group === c.group)
     : [c];
   const updated = expand({ ...c, ...values });
-  if (
-    siblings.some(
-      (x) => x.schedule.reps && !updated.some((n) => n.ordinal === x.ordinal),
-    ) &&
-    !confirm(
-      "This changes a reviewed card’s cloze number or type. Removed cards lose their schedule. Continue?",
-    )
-  )
-    throw Error("Keep the original numbers to preserve your schedule.");
   const replacements = updated.map((x, i) => {
     const prior =
       siblings.find((s) => s.ordinal === x.ordinal) ||
@@ -1447,11 +1362,19 @@ function updateNote(original, values) {
     const fresh = card(x.deck, x.front, x.back, x.kind);
     return { ...x, id: fresh.id, schedule: fresh.schedule };
   });
+  const removed = siblings.filter((x) => !replacements.some((n) => n.id === x.id));
+  if (
+    removed.some((x) => x.schedule.reps) &&
+    !confirm("This edit removes reviewed cards and their schedules. Continue?")
+  )
+    throw Error("Keep the original numbers to preserve your schedule.");
   data.cards = data.cards
     .filter((s) => !siblings.includes(s))
     .concat(replacements);
+  return removed.length > 0;
 }
 function overview(id) {
+  const { queue, upcoming } = plan(data);
   const d = deck(id),
     q = queue(id);
   const fresh = q.filter((c) => !c.schedule.reps).length,
@@ -1463,7 +1386,7 @@ function overview(id) {
  <div class="flex between">New <strong>${fresh}</strong></div>
  <div class="flex between">Learning <strong>${q.length - review - fresh}</strong></div>
  <div class="flex between">To review <strong>${review}</strong></div>
- ${q.length ? btn("study", "Study now", "primary", id) : "<p>" + esc(upcoming(id)) + "</p>"}
+ ${q.length ? btn("study", "Study now", "primary", id) : "<p>" + esc(nextReview(upcoming(id))) + "</p>"}
  <div class="flex wrap">${btn("add", "Add card", "", id) + btn("open", "Browse", "", id) + btn("options", "Options", "", id)}</div></div>`,
   );
 }

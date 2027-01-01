@@ -22,7 +22,7 @@ const server = http.createServer((req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.end(
     old
-      ? execFileSync("git", ["show", "2ed0cf1:docs/" + path])
+      ? execFileSync("git", ["show", "1fc34ad:docs/" + path])
       : fs.readFileSync("docs/" + path),
   );
 });
@@ -74,12 +74,16 @@ async function run(engine, url) {
       );
       await p.close();
       await open();
-      await p.waitForFunction(async () =>
-        (await caches.keys()).includes("featherdeck-v1-3"),
-      );
+      await p.waitForFunction(async () => {
+        const names = await caches.keys();
+        return !names.includes("featherdeck-v1-3") &&
+          !!(await caches.match("./study.js"));
+      });
     }
     await click("History");
     assert.match(await p.innerText("main"), /Canada/);
+    assert.equal(await p.locator(".activity li").count(), 7);
+    assert.match(await p.innerText(".activity"), /1 review in the last 7 days/);
     await click("Decks");
     await snap("home");
     await click("new");
@@ -267,6 +271,31 @@ async function run(engine, url) {
       engine.name(),
       "protected samples, stale tab and full backup round trip passed",
     );
+    // Restore a longer history generated with actual FSRS review records.
+    // Card deletion retains reviews, so these events need no live cards.
+    const template = contents.logs[0];
+    contents.logs = Array.from({ length: 51 }, (_, i) => {
+      const event = structuredClone(template);
+      event.id = "event-" + i;
+      event.front = "Review number " + i;
+      event.before.cardId = event.after.cardId = event.revlog.cardId = "deleted-" + i;
+      return event;
+    });
+    await click("settings");
+    await p.setInputFiles("#restore", {
+      name: "history.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(contents)),
+    });
+    await p.waitForSelector("dialog", { state: "hidden" });
+    await click("History");
+    await p.setViewportSize({ width: 320, height: 680 });
+    assert(await p.evaluate(() => document.body.scrollWidth <= innerWidth));
+    assert.equal(await p.locator("main .row").count(), 50);
+    await click("moreHistory");
+    assert.equal(await p.locator("main .row").count(), 51);
+    assert.match(await p.locator("main .row").last().innerText(), /Review number 0/);
+    assert.equal(await p.locator("[data-action=moreHistory]").count(), 0);
     assert.deepEqual(errors, []);
     console.log(engine.name(), "invalid backup, 320–430px layouts passed");
   } finally {

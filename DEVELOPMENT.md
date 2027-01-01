@@ -1,0 +1,65 @@
+# Developing Featherdeck
+
+The app runs directly from `docs/`. No build, account or runtime package installation is required. Use an isolated browser profile for manual tests. Localhost and GitHub Pages have separate libraries.
+
+## Local setup
+
+From the repository root, run the following command and visit [127.0.0.1:8080](http://127.0.0.1:8080/).
+
+```sh
+python3 -m http.server 8080 --bind 127.0.0.1 --directory docs
+```
+
+Opening the HTML file directly will not exercise the module loader and service worker correctly. If an older version appears, wait for **Update available** or close every tab for this local origin and reopen it online. Only clear site data in a disposable profile.
+
+## Tests
+
+Use Node.js 24. The fast suite uses built-in Node modules and the checked-in FSRS scheduler.
+
+```sh
+node --check docs/app.js
+TZ=America/Los_Angeles node --test tests/*.test.mjs
+```
+
+The calendar tests include a daylight-saving transition in the timezone above. The offline tests simulate service worker events and cache storage. The browser suites exercise actual IndexedDB and service workers.
+
+Install the test runner locally and run both suites from a full Git checkout. They start their own loopback servers on free ports.
+
+```sh
+npm install --no-save --no-package-lock playwright@1.62.1
+npx playwright install chromium webkit
+node tests/browser.cjs
+node tests/mobile.cjs
+```
+
+On Linux CI, use `npx playwright install --with-deps chromium webkit`. The [workflow](.github/workflows/test.yml) checks out full history. The upgrade fixture reads release `1fc34ad` with `git show`. A source ZIP or shallow checkout may lack it.
+
+- **Browser suite** runs isolated devices with a simulated GitHub API. It covers offline study, concurrent ratings, retries after interrupted writes, conflicting edits, private repository enforcement and recovery. Use the built-in test token only.
+- **Mobile suite** covers the prior release upgrade, card entry, images, cloze, undo, 1,500-row import, storage failure, stale tabs, backup restoration, long review history and narrow layouts.
+- **Manual check** on a phone or tablet should include installing from the browser, opening in airplane mode, downloading a backup and restoring it in a fresh profile. A desktop emulator cannot verify the device’s file picker or installed-app storage behavior.
+
+## Code map
+
+| File | Responsibility |
+| --- | --- |
+| `docs/app.js` | UI, editing, keyboard input, IndexedDB transactions and GitHub requests |
+| `docs/study.js` | Local calendar windows, daily budgets, per-deck totals and review priority |
+| `docs/library.js` | Cloze syntax, backup validation and the fields shared between devices |
+| `docs/import.js` | Delimited text parsing, Anki directives and duplicate keys |
+| `docs/merge.js` | Three-way merge and deterministic replay of concurrent reviews |
+| `docs/sw.js` | Versioned app cache, offline requests and explicit update activation |
+| `docs/fsrs.js` | Vendored scheduler. Keep its license alongside it. |
+
+## Rules for changes
+
+- A card ID matches its FSRS schedule ID. Numbered cloze siblings share a group and note content. A deleted sibling can be absent. Review history survives card deletion.
+- Check the stored revision inside the same read/write transaction that updates the library. Save a recovery checkpoint before removing cards or replacing a collection. Never retry a stale edit against a different library automatically.
+- A file restore validates schedules before confirmation and discards the old sync point. Sync uses the last common GitHub blob as its base. The event ID, time, card and grade identify a rating. Replay can recompute its schedule.
+- Keep credentials, personal exports and test libraries out of Git. To adapt sync for a fork, update the repository path and account labels in `docs/app.js` together. Verify the private repository check with simulated responses.
+
+## Releasing an offline update
+
+1. Add new runtime dependencies to the install list in `docs/sw.js` and the readiness check in `docs/app.js`. Bump the cache version each time a cached asset changes.
+2. Run the fast and browser suites. For a new upgrade baseline, update the fixture commit and old cache name together in `tests/mobile.cjs` and `tests/offline.test.mjs`.
+3. Check a populated older installation, activate the update, and reopen offline. Confirm earlier reviews and images survived. Verify a fresh installation separately.
+4. GitHub Pages serves `main` from `/docs`. Publishing a change to that branch can update the live app. Keep test-only assets outside `docs/`.

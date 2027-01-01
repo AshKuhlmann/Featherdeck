@@ -26,11 +26,30 @@ export function merge(base, local, remote, scheduler) {
       throw Error(
         "Shared review history is missing. Sync stopped without replacing it.",
       );
+  // Replaying a review can change its before/after schedules, never the
+  // underlying choice. A lost upload response can put one event on both sides.
+  for (const [id, event] of left) {
+    const other = right.get(id);
+    if (!other) continue;
+    for (const copy of [other, history.get(id)]) {
+      if (
+        copy &&
+        (copy.grade !== event.grade ||
+          copy.time !== event.time ||
+          copy.before.cardId !== event.before.cardId)
+      )
+        throw Error(
+          "Sync paused. A shared review changed. Back up both devices.",
+        );
+    }
+  }
   const events = new Map([...left, ...right]);
   const increments = new Map();
-  result.logs = [...events.values()].sort(
-    (a, b) => a.time - b.time || logId(a).localeCompare(logId(b)),
-  );
+  result.logs = [...events.values()].sort((a, b) => {
+    if (a.time !== b.time) return a.time - b.time;
+    const x = logId(a), y = logId(b);
+    return x === y ? 0 : x < y ? -1 : 1;
+  });
   for (const l of result.logs) {
     if (history.has(logId(l))) continue;
     const id = l.before.cardId;
