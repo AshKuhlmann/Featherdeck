@@ -699,3 +699,26 @@ button:disabled {
     padding-top: 6px;
   }
 }
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  margin: 4px 0;
+  cursor: pointer;
+}
+.toggle input {
+  appearance: auto;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  accent-color: var(--green);
+}
+.sync-status {
+  color: var(--green);
+  font-size: 13px;
+  background: var(--hover);
+}

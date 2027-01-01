@@ -1,10 +1,11 @@
-const version = "featherdeck-v1-5";
+const version = "featherdeck-v1-6";
 const files = [
   "./",
   "index.html",
   "style.css",
   "app.js",
   "merge.js",
+  "remote.js",
   "library.js",
   "study.js",
   "import.js",

@@ -3,7 +3,7 @@ import {
 } from "./library.js";
 import { activity, plan } from "./study.js";
 import { notes, fingerprint } from "./import.js";
-import { merge } from "./merge.js";
+import { exchange, readToken, rememberToken } from "./remote.js";
 const $ = (q) => document.querySelector(q),
   main = $("main"),
   dialog = $("dialog");
@@ -80,7 +80,7 @@ const request = (r) =>
     r.onsuccess = () => resolve(r.result);
     r.onerror = () => reject(r.error);
   });
-async function save(checkpoint = false) {
+async function save(checkpoint = false, { synced = false, credential } = {}) {
   const tx = db.transaction("library", "readwrite"),
     store = tx.objectStore("library");
   try {
@@ -89,6 +89,10 @@ async function save(checkpoint = false) {
     if (checkpoint) store.put(await request(store.get("data")), "recovery");
     if (new Set(data.cards.map((c) => c.id)).size !== data.cards.length)
       throw Error("Duplicate card identity. No changes saved.");
+    // The credential is a separate record, never part of a backup or recovery.
+    if (credential === null) store.delete("credential");
+    else if (credential) store.put(credential, "credential");
+    if (data.syncSha) data.pending = !synced;
     store.put(data.rev + 1, "revision");
     store.put({ ...data, rev: data.rev + 1 }, "data");
     await new Promise((ok, no) => {
@@ -96,6 +100,10 @@ async function save(checkpoint = false) {
       tx.onabort = () => no(tx.error);
     });
     data.rev++;
+    if (!synced && data.syncSha) {
+      scheduleSync(page === "Study" ? 12000 : 2000);
+      showStatus();
+    }
   } catch (e) {
     try {
       tx.abort();
@@ -651,6 +659,7 @@ async function rate(grade) {
   window.scrollTo(0, 0);
   shown = false;
   canUndo = true;
+  undoUntil = Date.now() + 12000;
   current = null;
   study();
 }
@@ -735,7 +744,9 @@ async function restore(text) {
     syncSha: null,
     syncedAt: null,
   };
-  await save(true);
+  await save(true, { credential: null });
+  forgetConnection();
+  channel?.postMessage("disconnect");
   scheduler = next;
   dialog.close();
   navigate("Decks");
@@ -840,7 +851,22 @@ function importForm(id) {
     }
   };
 }
-let token = "";
+let token = "", remembered = false, auto = false, paused = "",
+  retryDelay = 5000, syncTimer, transfer, undoUntil = 0;
+const credentialStore = () => db.transaction("library").objectStore("library");
+
+function syncBadge() {
+  if (!token && !data?.syncSha && !paused) return "";
+  let label = "Synced";
+  if (paused) label = "Sync paused";
+  else if (!token) label = "Reconnect to sync";
+  else if (transfer) label = "Syncing…";
+  else if (!auto) label = "Manual sync";
+  else if (navigator.onLine === false) label = "Offline · Sync queued";
+  else if (data.pending) label = "Sync pending";
+  return btn("sync", label, "sync-status");
+}
+
 function syncDialog() {
   const last = data.syncedAt
     ? "Last sync " + new Date(data.syncedAt).toLocaleString()
@@ -849,19 +875,20 @@ function syncDialog() {
     "Sync",
     `<div class="stack">
  <p>${esc(last)}</p>
- <p>Combine decks and reviews with your private GitHub library. Only sync when you’re online.</p>
+ <p>Cards save here first. Connect the same private Featherdeck-data library on each device.</p>
  <form id="connect">
- ${
-   token
-     ? "<p>Connected to Featherdeck-data</p>"
-     : `<details><summary>Connect your GitHub account</summary>
- <p>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">GitHub token settings</a>. Select only Featherdeck-data and set Contents to Read and write. Keep the token in your password manager. Featherdeck forgets it on reload.</p></details>
+ ${token
+   ? "<p>Connected to Featherdeck-data</p>"
+   : `<details><summary>Connect your GitHub account</summary>
+ <p>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">GitHub token settings</a>. Select only Featherdeck-data and set Contents to Read and write. Use a separate expiring token on each device.</p></details>
  <input type="text" name="username" autocomplete="username" value="AshKuhlmann" hidden>
- <label>GitHub token<input type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required id="token" placeholder="github_pat_…"></label>`
- }
+ <label>GitHub token<input type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required id="token" placeholder="github_pat_…"></label>`}
+ <label class="toggle"><input type="checkbox" id="autoSync" ${!token || auto ? "checked" : ""}>Sync automatically when online</label>
+ <label class="toggle"><input type="checkbox" id="remember" ${remembered ? "checked" : ""}>Remember this device</label>
+ <p>Only remember a token on a trusted device. This saves access in this browser. Other sites on this same origin can use it. Disconnect to forget it.</p>
  <button class="primary" id="syncNow">Sync now</button></form>
- <p id="progress" role="status"></p>
- ${btn("backup", "Download local backup") + (token ? btn("disconnect", "Disconnect") : "")}
+ <p id="progress" role="status">${esc(paused)}</p>
+ ${btn("backup", "Download local backup") + (token || remembered ? btn("disconnect", "Disconnect") : "")}
  <details><summary>Recovery options</summary><p>Replace this device’s library with the GitHub copy. A local recovery copy is saved first.</p>${btn("pull", "Restore from GitHub", "full")}</details></div>`,
   );
   $("#connect").onsubmit = (e) => {
@@ -869,201 +896,197 @@ function syncDialog() {
     guard(() => sync(false));
   };
 }
-async function ensureCurrent() {
-  const latest = await request(
-    db.transaction("library").objectStore("library").get("revision"),
-  );
-  if (data.rev !== latest)
-    throw Error("Another tab saved changes. Reload this tab before syncing.");
+
+function forgetConnection() {
+  clearTimeout(syncTimer);
+  transfer?.abort();
+  transfer = null;
+  token = paused = "";
+  auto = remembered = false;
+  retryDelay = 5000;
 }
-async function sync(downloadOnly) {
-  const input = $("#token");
-  if (input) token = input.value.trim();
-  const status = $("#progress");
-  if (!token.startsWith("github_pat_")) {
-    token = "";
-    status.textContent = "Enter a fine-grained GitHub token.";
+
+async function disconnect() {
+  forgetConnection();
+  const tx = db.transaction("library", "readwrite");
+  tx.objectStore("library").delete("credential");
+  await new Promise((resolve, reject) => {
+    tx.oncomplete = resolve;
+    tx.onabort = () => reject(tx.error);
+  });
+  channel?.postMessage("disconnect");
+  showStatus();
+}
+
+let channel;
+async function startSync() {
+  if (typeof BroadcastChannel !== "undefined") {
+    channel = new BroadcastChannel("featherdeck-connection");
+    channel.onmessage = () => {
+      forgetConnection();
+      showStatus();
+      if (dialog.open && $("#connect") && !busy) syncDialog();
+    };
+  }
+  const resume = () => {
+    showStatus();
+    scheduleSync(250);
+  };
+  window.addEventListener("online", resume);
+  window.addEventListener("offline", showStatus);
+  window.addEventListener("pageshow", resume);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) resume();
+  });
+  if (!data.syncSha) return;
+  try {
+    const saved = await request(credentialStore().get("credential"));
+    if (!saved) return;
+    const restored = await readToken(saved);
+    if (token || !data.syncSha || dialog.open || busy) return;
+    token = restored;
+    remembered = true;
+    auto = saved.auto;
+    resume();
+  } catch {
+    paused = "Could not reopen the saved connection. Reconnect in Sync.";
+    showStatus();
+  }
+}
+
+// Coalesce writes. Local changes are durable even if the OS closes the app
+// before this timer fires. Opening a remembered connection checks again.
+function scheduleSync(delay) {
+  clearTimeout(syncTimer);
+  if (!auto || !token || paused || !data?.syncSha || navigator.onLine === false) return;
+  syncTimer = setTimeout(() => {
+    if (document.hidden || navigator.onLine === false) return;
+    if (busy || dialog.open || transfer || (canUndo && Date.now() < undoUntil)) {
+      scheduleSync(1000);
+      return;
+    }
+    sync(false, true).catch(fail);
+  }, delay);
+}
+
+async function sync(downloadOnly, automatic = false) {
+  const form = automatic ? null : $("#connect");
+  const access = form?.querySelector("#token")?.value.trim() || token;
+  const remember = automatic ? remembered : $("#remember").checked;
+  const enable = automatic ? auto : $("#autoSync").checked;
+  const progress = (message) => {
+    if (form && dialog.open) $("#progress").textContent = message;
+  };
+  if (!access.startsWith("github_pat_")) {
+    progress("Enter a fine-grained GitHub token.");
     return;
   }
+  clearTimeout(syncTimer);
+  transfer?.abort();
   const controller = new AbortController();
+  transfer = controller;
   const timeout = setTimeout(() => controller.abort(), 60000);
-  status.textContent = "Checking GitHub…";
-  $("#syncNow").disabled = true;
-  async function api(path, body) {
-    const res = await fetch(
-      "https://api.github.com/repos/AshKuhlmann/Featherdeck-data" + path,
-      {
-        method: body ? "PUT" : "GET",
-        signal: controller.signal,
-        headers: {
-          Authorization: "Bearer " + token,
-          Accept: "application/vnd.github+json",
-          ...(body ? { "Content-Type": "application/json" } : {}),
-        },
-        cache: "no-store",
-        redirect: "error",
-        body: body && JSON.stringify(body),
-      },
-    );
-    if (!res.ok) {
-      if ([401, 403, 404].includes(res.status)) token = "";
-      throw Error(
-        [409, 422].includes(res.status)
-          ? "GitHub changed during sync. Tap Sync now to retry."
-          : "GitHub error " +
-              res.status +
-              ". Check token access to Featherdeck-data and try again.",
-      );
-    }
-    return res.json();
-  }
-  async function read(sha) {
-    if (!/^[0-9a-f]{40}$/.test(sha)) throw Error("Invalid library reference.");
-    const blob = await api("/git/blobs/" + sha);
-    const bytes = Uint8Array.from(atob(blob.content), (c) => c.charCodeAt(0));
-    return shared(
-      parseBackup(new TextDecoder("utf-8", { fatal: true }).decode(bytes)),
-    );
-  }
+  const snapshot = structuredClone(data);
+  const stale = Error("Local changes are still being saved.");
+  const ensureCurrent = async () => {
+    const latest = await request(credentialStore().get("revision"));
+    if (controller !== transfer || snapshot.rev !== data.rev ||
+        (automatic && (busy || dialog.open || document.hidden))) throw stale;
+    if (snapshot.rev !== latest)
+      throw Error("Another tab saved changes. Reload this tab before syncing.");
+  };
+  let delay = 60000;
+  showStatus();
+  progress("Checking GitHub…");
+  if (form) $("#syncNow").disabled = true;
   try {
+    const credential = automatic ? undefined :
+      remember ? { ...await rememberToken(access), auto: enable } : null;
+    const result = await exchange({
+      data: snapshot, token: access, signal: controller.signal,
+      downloadOnly, automatic, ensureCurrent, progress, engine,
+      validateSchedules, total, reviews,
+      beforeUpload() {
+        // A published rating becomes immutable history on other devices.
+        if (canUndo) {
+          canUndo = false;
+          $("[data-action=undo]")?.remove();
+        }
+      },
+    });
+    if (controller !== transfer) return;
     await ensureCurrent();
-    if (!navigator.onLine)
-      throw Error(
-        "You’re offline. Your cards are saved here. Sync again when connected.",
-      );
-    if ((await api("")).private !== true)
-      throw Error("Sync requires a private repository.");
-    const file = (await api("/contents/")).find(
-      (f) => f.name === "library.json",
-    );
-    let sha = file?.sha;
-    if (!sha && (downloadOnly || data.syncSha))
-      throw Error(
-        "No library found on GitHub. Your local cards are unchanged.",
-      );
-    let next = shared(data),
-      remote;
-    if (sha) {
-      status.textContent = "Checking changes…";
-      remote = await read(sha);
-      if (
-        !downloadOnly &&
-        !data.syncSha &&
-        JSON.stringify(next) !== JSON.stringify(remote) &&
-        data.rev > 1
-      ) {
-        // Disconnected libraries have no trusted common ancestor. Only combine disjoint identities.
-        const existing = new Set(
-          [...remote.cards, ...remote.decks].map((x) => x.id),
-        );
-        const overlap = [...next.cards, ...next.decks].some((x) =>
-          existing.has(x.id),
-        );
-        if (overlap)
-          throw Error(
-            "These libraries share cards but have no saved sync point. Back up this device, then use Recovery options to load GitHub’s copy.",
-          );
-        if (
-          !confirm(
-            "Combine this device’s " +
-              total(next.cards.length) +
-              " with " +
-              total(remote.cards.length) +
-              " on GitHub? Both sets of decks, including starter decks, will be kept. GitHub study settings will apply.",
-          )
-        )
-          return;
-        next = {
-          ...remote,
-          decks: remote.decks.concat(next.decks),
-          cards: remote.cards.concat(next.cards),
-          logs: remote.logs.concat(next.logs).sort((a, b) => a.time - b.time),
-        };
-      } else if (
-        downloadOnly ||
-        (!data.syncSha && JSON.stringify(next) !== JSON.stringify(remote))
-      ) {
-        if (
-          !confirm(
-            "Load " +
-              total(remote.cards.length) +
-              " and " +
-              reviews(remote.logs.length) +
-              " from GitHub? This replaces this device’s library. A recovery copy will be available in Settings.",
-          )
-        )
-          return;
-        next = remote;
-      } else if (data.syncSha && sha !== data.syncSha) {
-        const base = await read(data.syncSha);
-        // Use the active retention setting for concurrent reviews.
-        const target = next.ret === base.ret ? remote.ret : next.ret;
-        next = merge(base, next, remote, await engine(target));
+    retryDelay = 5000;
+    if (!result) return;
+    const { checked, changed, sha, newEngine } = result;
+    // Network waits never block local interactions. Lock only the final
+    // IndexedDB write, after checking both the tab and persistent revisions.
+    if (automatic) busy = true;
+    try {
+      const completed = data.logs.length - sessionStart;
+      const active = current;
+      data = {
+        ...(changed ? checked : data), dark: data.dark, rev: data.rev,
+        syncSha: sha, syncedAt: Date.now(), backup: Date.now(),
+      };
+      await save(changed, { synced: true, credential });
+      if (controller !== transfer) return;
+      token = access;
+      remembered = remember;
+      auto = enable;
+      paused = "";
+      scheduler = newEngine;
+      if (!automatic) {
+        navigate("Decks");
+        toast("Synced · " + total(data.cards.length) + " · " + reviews(data.logs.length));
+      } else if (changed) {
+        if (filter && !deck(filter)) filter = "";
+        current = active && data.cards.find((c) => c.id === active.id);
+        if (!current || current.front !== active.front || current.back !== active.back)
+          shown = false;
+        sessionStart = data.logs.length - completed;
+        canUndo = false;
+        render();
       }
-    } else if (
-      !confirm(
-        "Save " +
-          total(next.cards.length) +
-          " and " +
-          reviews(next.logs.length) +
-          " to your private Featherdeck-data repository? GitHub retains previous versions.",
-      )
-    )
-      return;
-    const json = JSON.stringify(next);
-    const checked = parseBackup(json),
-      newEngine = await validateSchedules(checked);
-    const changed = json !== JSON.stringify(shared(data));
-    if (json !== JSON.stringify(remote)) {
-      status.textContent = "Saving to GitHub…";
-      const bytes = new TextEncoder().encode(json);
-      if (bytes.length > 95000000)
-        throw Error("Library too large for GitHub sync. Use file backup.");
-      let raw = "";
-      for (let i = 0; i < bytes.length; i += 16384)
-        raw += String.fromCharCode(...bytes.subarray(i, i + 16384));
-      await ensureCurrent();
-      const result = await api("/contents/library.json", {
-        message: "Sync Featherdeck library",
-        sha,
-        content: btoa(raw),
-      });
-      sha = result.content.sha;
+    } finally {
+      if (automatic) busy = false;
     }
-    data = {
-      ...checked,
-      dark: data.dark,
-      rev: data.rev,
-      syncSha: sha,
-      syncedAt: Date.now(),
-      backup: Date.now(),
-    };
-    await save(changed);
-    scheduler = newEngine;
-    navigate("Decks");
-    toast(
-      "Synced · " +
-        total(data.cards.length) +
-        " · " +
-        reviews(data.logs.length),
-    );
   } catch (err) {
-    const msg =
-      err instanceof TypeError || controller.signal.aborted
-        ? "Sync interrupted. Your local data is safe. Retry when connected."
-        : err.message;
-    if (!dialog.open) throw err;
-    if (!token) syncDialog();
-    $("#progress").textContent = msg;
+    if (controller !== transfer) return;
+    if (err === stale) {
+      delay = 2000;
+      return;
+    }
+    const interrupted = err instanceof TypeError || controller.signal.aborted;
+    const msg = interrupted
+      ? "Sync interrupted or offline. Your local data is safe."
+      : err.message;
+    if (err.unauthorized) {
+      await disconnect();
+      if (form) syncDialog();
+    }
+    if (interrupted || err.retryable) {
+      delay = retryDelay;
+      retryDelay = Math.min(300000, retryDelay * 2);
+    } else paused = msg;
+    if (form && !dialog.open) throw err;
+    progress(msg);
   } finally {
     clearTimeout(timeout);
-    if ($("#syncNow")) $("#syncNow").disabled = false;
+    if (controller === transfer) {
+      transfer = null;
+      scheduleSync(delay);
+    }
+    if (form && $("#syncNow")) $("#syncNow").disabled = false;
+    showStatus();
   }
 }
+
 function navigate(p, id = "") {
   $("output").hidden = true;
   window.scrollTo(0, 0);
   current = null;
+  if (page === "Study" && p !== page && data.pending) scheduleSync(250);
   page = p;
   filter = id;
   query = "";
@@ -1211,7 +1234,7 @@ async function action(a, id) {
       return restore(JSON.stringify(previous));
     }
     case "disconnect":
-      token = "";
+      await disconnect();
       return syncDialog();
   }
 }
@@ -1266,6 +1289,7 @@ function showStatus() {
   $("body>footer").innerHTML =
     icon("check") +
     offline +
+    syncBadge() +
     (registration?.waiting ? btn("update", "Update available") : "");
 }
 async function checkOffline() {
@@ -1299,6 +1323,7 @@ async function checkOffline() {
               "style.css",
               "fsrs.js",
               "merge.js",
+              "remote.js",
               "import.js",
               "library.js",
               "study.js",
@@ -1336,6 +1361,10 @@ async function init() {
       render();
   }, 30000);
   render();
+  startSync().catch(() => {
+    paused = "Reconnect in Sync to resume automatic updates.";
+    showStatus();
+  });
   checkOffline().catch(() => {
     ready = false;
     showStatus();

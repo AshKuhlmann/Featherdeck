@@ -26,10 +26,12 @@ async function run(engine, url) {
   let sha,
     fail = null,
     blobs = new Map(),
-    errors = [];
+    errors = [],
+    writes = 0;
+  let delayRead;
   const remote = () => JSON.parse(Buffer.from(blobs.get(sha), "base64"));
-  async function device() {
-    const ctx = await browser.newContext({ ...devices["iPhone 13"] });
+  async function device(profile = "iPhone 13") {
+    const ctx = await browser.newContext({ ...devices[profile] });
     const p = await ctx.newPage();
     p.on("console", (m) => {
       if (m.type() === "error") console.log(m.text());
@@ -62,7 +64,10 @@ async function run(engine, url) {
         });
       };
     });
-    await p.exposeFunction("githubMock", (url, method, body) => {
+    let calls = 0;
+    await p.exposeFunction("githubMock", async (url, method, body) => {
+      calls++;
+      if (delayRead && method === "GET") await delayRead();
       const r = { abort: () => null, fulfill: (x) => x };
 
       if (fail === "offline") return r.abort();
@@ -72,6 +77,7 @@ async function run(engine, url) {
         if (fail === "race" || prev !== sha)
           return r.fulfill({ status: 409, json: {} });
         sha = String(blobs.size + 1).padStart(40, "0");
+        writes++;
         blobs.set(sha, content);
         if (fail === "interrupted") return r.abort();
         return r.fulfill({ json: { content: { sha } } });
@@ -93,10 +99,12 @@ async function run(engine, url) {
         .locator('[data-action="' + a + '"]:visible')
         .first()
         .click();
-    async function sync(message) {
+    async function sync(message, remember = false) {
       await click("sync");
       if (await p.isVisible("#token"))
         await p.fill("#token", "github_pat_test");
+      await p.setChecked("#autoSync", remember);
+      await p.setChecked("#remember", remember);
       await p.click("#syncNow");
       if (message) {
         await p.locator("#progress").filter({ hasText: message }).waitFor();
@@ -127,7 +135,20 @@ async function run(engine, url) {
       await p.click("form button.primary");
       await click("Decks");
     }
-    return { ctx, p, click, sync, rate, edit };
+    const online = async (value) => p.evaluate((value) => {
+      Object.defineProperty(navigator, "onLine", { configurable: true, value });
+      window.dispatchEvent(new Event(value ? "online" : "offline"));
+    }, value);
+    const synced = () => p.locator(".sync-status").filter({ hasText: /^Synced$/ })
+      .waitFor({ timeout: 15000 });
+    async function add(name) {
+      await click("new");
+      await p.fill("[name=name]", name);
+      await p.click("form button.primary");
+      await p.waitForSelector("dialog", { state: "hidden" });
+      await click("Decks");
+    }
+    return { ctx, p, click, sync, rate, edit, online, synced, add, calls: () => calls };
   }
   try {
     const a = await device();
@@ -236,6 +257,99 @@ async function run(engine, url) {
     assert.equal(sha, afterImport);
     assert.deepEqual(errors, []);
     console.log(engine.name(), "recovery passed");
+    await Promise.all([a.ctx.close(), b.ctx.close(), c.ctx.close()]);
+
+    // Three independent browser profiles share only the mock private repository.
+    sha = undefined;
+    blobs.clear();
+    writes = 0;
+    const mac = await device("Desktop Safari");
+    const phone = await device();
+    const tablet = await device("iPad Pro 11");
+    for (const d of [mac, phone, tablet]) {
+      assert.equal(d.calls(), 0);
+      await d.sync(null, true);
+      await d.synced();
+      await d.online(false);
+    }
+    assert.equal(writes, 1, "joining a library must not re-upload sample decks");
+    await phone.add("Phone offline");
+    await tablet.add("Tablet offline");
+    await mac.add("Mac offline");
+    await phone.rate(3);
+    assert.equal(writes, 1);
+    await phone.online(true);
+    await phone.synced();
+    assert.equal(remote().logs.length, 1);
+    await tablet.online(true);
+    await tablet.synced();
+    await mac.online(true);
+    await mac.synced();
+    assert.equal(remote().decks.length, 6);
+    assert.equal(remote().logs.length, 1);
+    assert.equal(writes, 4);
+    assert.ok(!JSON.stringify(remote()).includes("github_pat_"));
+    const checkpoint = writes;
+    await phone.p.reload();
+    await phone.p.getByText("Mac offline", { exact: false }).first().waitFor();
+    await phone.synced();
+    await tablet.online(true);
+    await tablet.p.getByText("Mac offline", { exact: false }).first().waitFor();
+    await tablet.synced();
+    assert.equal(writes, checkpoint, "pulling an update must not generate a write");
+    await phone.p.reload();
+    await phone.synced();
+    await phone.click("History");
+    assert.match(await phone.p.innerText("main"), /Canada/);
+    const download = phone.p.waitForEvent("download");
+    await phone.click("backup");
+    const savedFile = fs.readFileSync(await (await download).path(), "utf8");
+    assert.ok(!/github_pat_|ciphertext|credential/.test(savedFile));
+    await phone.click("Decks");
+    console.log(engine.name(), "Mac, iPad and iPhone reconnect, merge and reload passed");
+
+    // Pause a request and edit locally before it returns. The pending edit wins.
+    let release;
+    const gate = new Promise((resolve) => { release = resolve; });
+    const started = new Promise((resolve) => {
+      delayRead = () => { resolve(); return gate; };
+    });
+    await mac.online(true);
+    await started;
+    await mac.add("Saved mid-request");
+    delayRead = null;
+    release();
+    await mac.synced();
+    assert.ok(remote().decks.some((d) => d.name === "Saved mid-request"));
+
+    // Lost PUT response. The next exchange should recognize the same write.
+    fail = "interrupted";
+    const beforeRetry = writes;
+    await tablet.add("Retry automatically");
+    await tablet.p.locator(".sync-status").filter({ hasText: "Sync pending" }).waitFor();
+    for (let i = 0; i < 80 && writes === beforeRetry; i++)
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(writes, beforeRetry + 1);
+    fail = null;
+    await tablet.synced();
+    assert.equal(writes, beforeRetry + 1);
+    assert.equal(remote().decks.filter((d) => d.name === "Retry automatically").length, 1);
+
+    // Disconnect is local. A reload must not pick the credential back up.
+    await phone.click("sync");
+    await phone.click("disconnect");
+    await phone.p.waitForSelector("#token");
+    await phone.click("close");
+    const calls = phone.calls();
+    await phone.p.reload();
+    await phone.p.waitForSelector("footer:has-text('Reconnect to sync')");
+    await phone.online(true);
+    await phone.add("Keep local");
+    await phone.p.waitForTimeout(2400);
+    assert.equal(phone.calls(), calls);
+    assert.ok(!remote().decks.some((d) => d.name === "Keep local"));
+    assert.deepEqual(errors, []);
+    console.log(engine.name(), "outstanding request, retry, credential isolation and disconnect passed");
   } finally {
     await browser.close();
   }
