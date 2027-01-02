@@ -136,3 +136,19 @@ test("deleting a deck conflicts with concurrent additions", () => {
   b.cards.push(library().cards[0]);
   assert.throws(() => merge(base, a, b, scheduler), /deleted/);
 });
+
+test("optional deck caps and review deck IDs survive backup and three-way sync", () => {
+  const base = library(), local = library(), remote = library();
+  local.cards = structuredClone(base.cards);
+  remote.cards = structuredClone(base.cards);
+  local.decks[0].newLimit = 0;
+  rate(remote, 3, "a-review", start);
+  remote.logs[0].deckId = "a";
+  const copy = restore(merge(base, local, remote, scheduler));
+  assert.equal(copy.decks[0].newLimit, 0);
+  assert.equal(copy.logs[0].deckId, "a");
+  for (const value of [-1, 1.2, 100000, "10"]) {
+    local.decks[0].newLimit = value;
+    assert.throws(() => restore(local), /Invalid Featherdeck backup/);
+  }
+});

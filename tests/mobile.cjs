@@ -122,7 +122,6 @@ async function run(engine, url) {
     await submit();
     await click("Decks");
     await p.getByText("Quick study", { exact: false }).first().click();
-    await p.click("dialog [data-action=study]");
     await click("show");
     await p.waitForSelector("main img");
     await snap("study");

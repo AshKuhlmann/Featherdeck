@@ -78,7 +78,8 @@ function decode(text) {
     !range(obj.limit, 0, 99999) ||
     !range(obj.newLimit, 0, 99999) ||
     !range(obj.remind, 0, 365) ||
-    !obj.decks.every((d) => id(d.id) && str(d.name) && range(d.color, 0, 3)) ||
+    !obj.decks.every((d) => id(d.id) && str(d.name) && range(d.color, 0, 3) &&
+      (d.newLimit === undefined || range(d.newLimit, 0, 99999))) ||
     !["cards", "decks"].every(
       (k) => new Set(obj[k].map((o) => o.id)).size === obj[k].length,
     ) ||
@@ -105,6 +106,7 @@ function decode(text) {
         (!l.id || id(l.id)) &&
         l.before?.cardId === l.after?.cardId &&
         str(l.deck) &&
+        (l.deckId === undefined || id(l.deckId)) &&
         str(l.front) &&
         Number.isFinite(l.time) && Number.isFinite(+new Date(l.time)) &&
         range(l.grade, 1, 4) &&

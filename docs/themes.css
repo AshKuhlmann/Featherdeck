@@ -184,7 +184,7 @@
   border: 0;
   font-variant-numeric: tabular-nums;
 }
-[data-look="aqua"] .row .count:hover { text-decoration: underline; }
+
 [data-look="aqua"] .tile {
   --folder: #74bafa;
   --rim: #4882be;
@@ -479,7 +479,7 @@
 [data-look="classic"] .row .count::before {
   content: "";
   position: absolute;
-  inset: 9px 0;
+  inset: 0;
   z-index: -1;
   border-radius: 20px;
   background: linear-gradient(#52647c, #687b93);
@@ -1206,4 +1206,69 @@ dialog[data-preference] > .between [data-action=settings] svg { width: 23px; hei
   .offline-guide .pref-data svg { display: none; }
   .install-options label { flex-direction: column; gap: 1px; }
   .install-steps { font-size: 14px; }
+}
+
+/* Deck names and counts start a session. Only the gear opens settings. */
+[data-deck] { cursor: pointer; }
+[data-deck] .count { font-weight: 600; text-align: center; }
+:root [data-deck] button[data-action=options] {
+  color: var(--dim);
+  padding: 9px;
+}
+:root [data-deck] button[data-action=options]:is(:hover,:focus-visible) { color: var(--green); }
+dialog:has(.deck-summary) { width: min(410px, 94%); }
+.deck-summary {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  background: var(--bg);
+  padding: 12px 0;
+  border-radius: 12px;
+  margin-bottom: 16px;
+  font-size: 13px;
+  text-align: center;
+  color: var(--dim);
+}
+.deck-summary span + span { border-left: 1px solid var(--line); }
+.deck-summary strong { display: block; color: var(--ink); font-size: 20px; font-variant-numeric: tabular-nums; }
+.deck-tools {
+  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  margin-top: 18px;
+  padding-top: 8px;
+}
+.deck-tools button.plain { padding-inline: 6px; color: var(--green); }
+:root .deck-tools button.danger { color: #a82920; }
+:root.dark .deck-tools button.danger { color: #ffb1a9; }
+
+/* Keep storage information separate from sync and help, including in split view. */
+body > footer {
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+  justify-content: space-between;
+  column-gap: 8px;
+}
+.save-state, .status-actions { display: flex; align-items: center; }
+.save-state { gap: 7px; line-height: 1.4; }
+.save-state svg { width: 17px; height: 17px; }
+.save-state span span::before { content: "· "; }
+.status-actions { margin-left: auto; }
+:root body > footer .status-actions button.plain {
+  color: var(--green);
+  font-size: 13px;
+  gap: 6px;
+  padding: 6px 10px;
+  box-shadow: none;
+}
+:root body > footer .status-actions button[data-action=guide] { color: var(--dim); padding-inline: 6px; }
+.status-actions button + button { margin-left: 4px; }
+body > footer [data-action=update] { margin-left: auto; }
+@media (max-width: 510px) {
+  .save-state { font-size: 12px; gap: 5px; }
+  .save-state span span { display: block; }
+  .save-state span span::before { content: none; }
+  :root body > footer .status-actions button.plain { font-size: 12px; padding-inline: 5px; }
+  .status-actions { max-width: 53%; }
+  .status-actions [data-action=guide] { flex: none; }
+  body > footer [data-action=update] { width: 100%; margin-top: 8px; }
 }

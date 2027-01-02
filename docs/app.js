@@ -12,6 +12,7 @@ const $ = (q) => document.querySelector(q),
   main = $("main"),
   dialog = $("dialog");
 const icons = {
+  help: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9 9a3 3 0 1 1 4 2.83q-1 .45-1 2.17M12 17h.01",
   back: "M15 5l-7 7 7 7",
   chevron: "M9 5l7 7-7 7",
   archive: "M3 4h18v5H3zM5 9v11h14V9m-9 4h4",
@@ -320,20 +321,21 @@ function deckRows(decks, columns) {
       header = columns ? '<tr><th colspan="5">' + button + '</th></tr>' : '<div class="row">' + button + '</div>';
     }
     const rows = sections.map(({ deck: d, label }) => {
-      const attrs = hidden ? " hidden" : "";
+      const attrs = ' data-deck="' + esc(d.id) + '"' + (hidden ? " hidden" : "");
+      const gear = tool("options", "gear", "Options for " + esc(deckLabel(d)), d.id);
       if (columns) {
         const cells = columns.get(d.id).map(v => '<td class="' + (v ? "" : "zero") + '">' + v + '</td>').join("");
         return '<tr' + (subject ? ' class="section-row"' : "") + attrs + '><th scope="row">' +
-          btn("overview", esc(label), "open", d.id) + "</th>" + cells +
-          "<td>" + tool("options", "gear", "Deck options", d.id) + "</td></tr>";
+          btn("studyDeck", esc(label), "open", d.id) + "</th>" + cells +
+          "<td>" + gear + "</td></tr>";
       }
       const { available, total: size } = decks.get(d.id);
       const title = (subject ? "" : tile(d.color)) + "<span>" + esc(label) +
         (subject && sections.length === 1 ? "" : "<small>" + total(size) + "</small>") + "</span>";
       return '<div class="row' + (subject ? " section-row" : "") + '"' + attrs + '>' +
-        btn("overview", title, "open", d.id) +
-        btn(available ? "study" : "open", available ? available + " due" : "View", "count", d.id) +
-        tool("options", "more", "Deck options", d.id) + "</div>";
+        btn("studyDeck", title, "open", d.id) +
+        '<span class="count">' + (size ? available + " due" : "Empty") + "</span>" +
+        gear + "</div>";
     });
     return header + rows.join("");
   }).join("");
@@ -416,16 +418,26 @@ function form(title, body, submit, run) {
   };
 }
 function options(id) {
-  modal(
-    deckLabel(deck(id)),
-    '<div class="stack">' +
-      btn("add", "Add card", "primary", id) +
-      btn("open", "Browse cards", "", id) +
-      btn("import", "Import cards", "", id) +
-      btn("rename", "Rename deck", "", id) +
-      btn("deleteDeck", "Delete deck", "danger", id) +
-      "</div>",
-  );
+  const d = deck(id);
+  const [fresh, learning, review] = plan(data).stages().get(id);
+  form(deckLabel(d),
+    '<div class="deck-summary">' +
+      '<span><strong>' + fresh + '</strong>New</span>' +
+      '<span><strong>' + learning + '</strong>Learning</span>' +
+      '<span><strong>' + review + '</strong>To review</span></div>' +
+    '<div class="pref-fields"><label>New cards per day' +
+      '<input type="number" inputmode="numeric" name="deckLimit" min="0" max="99999" ' +
+      'aria-describedby="limit-help" placeholder="' + data.newLimit + '" value="' + (d.newLimit ?? "") + '"></label></div>' +
+    '<p id="limit-help">Leave blank to share the library limit of ' + data.newLimit +
+      ' new cards per day. Set a lower cap here, or enter 0 for reviews only.</p>',
+    "Save options",
+    ({ deckLimit }) => {
+      if (deckLimit === "") delete deck(id).newLimit;
+      else deck(id).newLimit = Number(deckLimit);
+    });
+  $("dialog form").insertAdjacentHTML("afterend", '<div class="deck-tools">' +
+    btn("rename", "Rename deck", "plain", id) +
+    btn("deleteDeck", "Delete deck", "plain danger", id) + "</div>");
 }
 function deckForm(id) {
   const original = deck(id);
@@ -761,6 +773,7 @@ async function rate(grade) {
     time: +now,
     front: current.front,
     deck: deck(current.deck).name,
+    deckId: current.deck,
     grade,
     before,
     after: r.card,
@@ -809,7 +822,7 @@ function appearance() {
     </div>
     <small id="look-note">Auto uses light from 07:00 to 19:00 local time.</small></fieldset>`;
 }
-const build = 18;
+const build = 19;
 const badge = (key) => `<img class="theme-icon" width="28" height="28" alt="" src="icon-${key}.png">`;
 
 function updateControls() {
@@ -1173,62 +1186,22 @@ function syncBadge() {
   else if (!auto) label = "Manual sync";
   else if (navigator.onLine === false) label = "Offline · Sync queued";
   else if (data.pending) label = "Sync pending";
-  return btn("sync", label, "sync-status");
+  return btn("sync", icon("sync") + label, "plain sync-status");
 }
 
 function quickStart() {
-  const first = data.cards[0];
   modal("Get started", `<div class="guide">
-    <h3>Try a card</h3>
-    <p>Open any deck and choose Preview. Flip cards without changing your schedule or review count.</p>
-    ${first ? btn("previewDeck", "Preview a card", "primary full", first.deck) : btn("new", "Create a deck", "primary full")}
+    <h3>Study a deck</h3>
+    <p>Tap a deck or chapter to start. The gear opens deck options. On a computer, you can also right-click the row.</p>
+    <p>Use Add card to create cards. Browse lets you find, edit or import them.</p>
     <h3>Bring your decks here</h3>
     <p>Use Sync on each device for private decks. If you’ve already studied here, download a backup and choose Combine when offered.</p>
     ${btn("sync", "Open Sync", "full")}
     <h3>Study at your pace</h3>
-    <p>Open a deck and choose Study now. Recall the answer before revealing it. Use Again for a miss, Hard for a difficult success, Good for normal recall or Easy for instant recall.</p>
+    <p>Recall the answer before revealing it. Use Again for a miss, Hard for a difficult success, Good for normal recall or Easy for instant recall.</p>
     <p>Tap Featherdeck or Decks to return home. Stats shows your streak, upcoming reviews and History. Settings has themes, daily limits and optional voices.</p>
     <div class="flex wrap">${btn("Stats", "View stats")}${btn("settings", "Settings")}</div>
   </div>`);
-}
-
-// A preview operates on a read-only snapshot of deck membership. It never
-// changes the active queue, writes to IndexedDB or emits a rating.
-function previewDeck(id) {
-  const cards = data.cards.filter((card) => card.deck === id);
-  if (!cards.length) return toast("This deck has no cards yet.");
-  let index = 0, answer = false;
-  modal("Preview", '<div id="deck-preview"></div>');
-  const panel = $("#deck-preview");
-  function paint(focus) {
-    const card = cards[index];
-    const front = card.voice ? "What does " + card.voice + " mean?" : card.front;
-    panel.innerHTML = `<div class="eyebrow">${esc(deckLabel(deck(id)))} · ${index + 1} / ${cards.length}</div>
-      <div class="sample" aria-live="polite">
-        <div class="text">${card.kind === "Cloze" ? renderCloze(card, answer) : esc(front)}</div>
-        ${card.image ? '<img src="' + card.image + '" alt="Card illustration">' : ""}
-        ${answer && card.back ? '<hr><div class="text">' + esc(card.back) + "</div>" : ""}
-      </div>
-      <button type="button" class="primary full" data-preview="flip">${answer ? "Hide answer" : "Show answer"}</button>
-      <div class="flex between">
-        <button type="button" data-preview="prev" ${index === 0 ? "disabled" : ""}>Previous</button>
-        <button type="button" data-preview="next" ${index === cards.length - 1 ? "disabled" : ""}>Next</button>
-      </div>
-      <small>No ratings or schedule changes.</small>`;
-    if (focus) panel.querySelector('[data-preview="flip"]').focus({ preventScroll: true });
-  }
-  panel.onclick = (event) => {
-    const step = event.target.closest("button")?.dataset.preview;
-    if (!step) return;
-    if (step === "flip") answer = !answer;
-    else {
-      index += step === "next" ? 1 : -1;
-      answer = false;
-      dialog.scrollTop = 0;
-    }
-    paint(true);
-  };
-  paint(false);
 }
 
 function syncDialog() {
@@ -1573,10 +1546,13 @@ async function action(a, id) {
       return deckForm(id);
     case "options":
       return options(id);
-    case "overview":
-      return overview(id);
-    case "open":
-      return navigate("Browse", id);
+    case "studyDeck": {
+      const { decks, upcoming } = plan(data);
+      const counts = decks.get(id);
+      if (!counts.total) return toast("This deck is empty. Choose Add card to get started.");
+      if (!counts.available) return toast(nextReview(upcoming(id)));
+      return action("study", id);
+    }
     case "add":
       return editor(id);
     case "moreHistory":
@@ -1653,8 +1629,6 @@ async function action(a, id) {
       return $("#restore").click();
     case "guide":
       return quickStart();
-    case "previewDeck":
-      return previewDeck(id);
     case "sync":
       return syncDialog();
     case "pull":
@@ -1693,8 +1667,18 @@ dialog.onclose = () => {
 dialog.oncancel = (e) => {
   if (busy) e.preventDefault();
 };
+// A deck's label is the keyboard target. The rest of the row, including
+// Anki's numeric columns, has the same pointer action except for the gear.
+main.oncontextmenu = (e) => {
+  const row = e.target.closest("[data-deck]");
+  if (!row) return;
+  e.preventDefault();
+  guard(() => options(row.dataset.deck));
+};
 document.onclick = (e) => {
   const b = e.target.closest("[data-action]");
+  const row = e.target.closest("[data-deck]");
+  if (!b && row) return guard(() => action("studyDeck", row.dataset.deck));
   if (b?.dataset.action === "fold") return toggleSubject(b);
   if (b) guard(() => action(b.dataset.action, b.dataset.id));
 };
@@ -1783,14 +1767,11 @@ async function manualUpdate(event) {
 }
 function showStatus() {
   showOfflineStatus();
-  const offline = ready
-    ? "Saved on device · Ready offline"
-    : "Saved on this device";
+  const saved = ready ? 'Saved on device <span>Ready offline</span>' : 'Saved on this device';
   $("body>footer").innerHTML =
-    icon("check") +
-    offline +
-    syncBadge() +
-    (page === "Decks" ? btn("guide", "Get started", "plain") : "") +
+    '<div class="save-state">' + icon("check") + '<span>' + saved + '</span></div>' +
+    '<div class="status-actions">' + syncBadge() +
+    (page === "Decks" ? tool("guide", "help", "Get started") : "") + '</div>' +
     (registration?.waiting ? btn("update", "Update available") : "");
 }
 async function checkOffline() {
@@ -1986,22 +1967,4 @@ function updateNote(original, values) {
     .filter((s) => !siblings.includes(s))
     .concat(replacements);
   return removed.length > 0;
-}
-function overview(id) {
-  const { queue, upcoming } = plan(data);
-  const d = deck(id),
-    q = queue(id);
-  const fresh = q.filter((c) => !c.schedule.reps).length,
-    review = q.filter((c) => c.schedule.state === 2).length;
-
-  modal(
-    deckLabel(d),
-    `<div class="stack">
- <div class="flex between">New <strong>${fresh}</strong></div>
- <div class="flex between">Learning <strong>${q.length - review - fresh}</strong></div>
- <div class="flex between">To review <strong>${review}</strong></div>
- ${q.length ? btn("study", "Study now", "primary", id) : "<p>" + esc(nextReview(upcoming(id))) + "</p>"}
- ${data.cards.some((card) => card.deck === id) ? btn("previewDeck", "Preview", "full", id) : ""}
- <div class="flex wrap">${btn("add", "Add card", "", id) + btn("open", "Browse", "", id) + btn("options", "Options", "", id)}</div></div>`,
-  );
 }

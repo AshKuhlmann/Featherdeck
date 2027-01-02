@@ -94,3 +94,37 @@ test("Anki columns match the exact deck queue including capped learning and rele
     assert.deepEqual(stages().get("b"), [0, 0, 0]);
   }
 });
+
+test("section caps reserve new slots for other decks and keep learning steps", () => {
+  const a = card("a", 0), next = card("a", 0), b = card("b", 0);
+  const learning = card("a", 1);
+  const data = library([a, next, b, learning]);
+  data.decks[0].newLimit = 1;
+  const view = plan(data, now);
+  assert.deepEqual(view.queue(), [learning, a, b]);
+  assert.deepEqual(view.queue("", next), [next, learning, b]);
+  assert.deepEqual(view.queue("a"), [learning, a]);
+  assert.equal(view.decks.get("a").available, 2);
+  assert.deepEqual(view.stages().get("a"), [1, 1, 0]);
+  data.decks[0].newLimit = 0;
+  assert.deepEqual(plan(data, now).queue("", a), [learning, b]);
+  assert.deepEqual(plan(data, now).queue("a"), [learning]);
+  data.newLimit = 0;
+  assert.deepEqual(plan(data, now).queue(), [learning]);
+});
+
+test("daily deck caps survive renames, count older logs, and reset on undo or midnight", () => {
+  const a = card("a", 0), b = card("b", 0);
+  const data = library([a, b]);
+  Object.assign(data.decks[0], { name: "Chapter 1", newLimit: 1 });
+  for (const attribution of [{ deckId: "a", deck: "Old name" }, { deck: "Chapter 1" }]) {
+    data.logs.push({ ...log(now), ...attribution });
+    const view = plan(data, now);
+    assert.deepEqual(view.queue(), [b]);
+    assert.equal(view.upcoming("a").limited, true);
+    assert.equal(view.decks.get("a").available, 0);
+    assert.deepEqual(plan(data, now + 86400000).queue(), [a, b]);
+    data.logs.pop();
+    assert.deepEqual(plan(data, now).queue(), [a, b]);
+  }
+});

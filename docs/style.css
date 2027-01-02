@@ -710,12 +710,6 @@ button:disabled {
   padding: 0;
   accent-color: var(--green);
 }
-.sync-status {
-  color: var(--green);
-  font-size: 13px;
-  background: var(--hover);
-}
-
 /* Statistics use native progress controls and a compact calendar. */
 .stats-filters, .stats-grid, .metrics, .forecast, .heat, .distribution {
   display: grid;
@@ -775,7 +769,3 @@ dialog a { color: var(--green); }
 .guide p, .setup-steps { margin: 6px 0 12px; line-height: 1.5; }
 .setup-steps { padding-left: 22px; }
 .setup-steps li + li { margin-top: 7px; }
-#deck-preview .text { font-size: 19px; line-height: 1.5; overflow-wrap: anywhere; }
-#deck-preview .sample { white-space: normal; margin: 14px 0; padding: 16px 0; }
-#deck-preview .flex { margin-bottom: 12px; }
-#deck-preview button:disabled { opacity: .5; cursor: default; }

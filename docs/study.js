@@ -6,7 +6,7 @@ export function midnight(time, offset = 0) {
   return +date;
 }
 
-export function activity(logs, now = Date.now()) {
+export function activity(logs, now = Date.now(), onIntroduction) {
   const week = Array.from({ length: 7 }, (_, i) => ({
     date: new Date(midnight(now, i - 6)),
     count: 0,
@@ -18,16 +18,30 @@ export function activity(logs, now = Date.now()) {
     let index = week.length - 1;
     while (index > 0 && log.time < week[index].date) index--;
     week[index].count++;
-    if (index === week.length - 1 && !log.before.reps) introduced++;
+    if (index === week.length - 1 && !log.before.reps) {
+      introduced++;
+      onIntroduction?.(log);
+    }
   }
   return { week, today: week[6].count, introduced };
 }
 
 // Compute shared budgets once. Individual deck counts assume that deck goes next.
 export function plan(data, now = Date.now()) {
-  const { today, introduced } = activity(data.logs, now);
+  // Count today's introductions once. Older ratings only recorded the deck name.
+  const remaining = new Map(), legacy = new Map();
+  for (const d of data.decks) {
+    if (d.newLimit == null) continue;
+    remaining.set(d.id, d.newLimit);
+    legacy.set(d.name, d.id);
+  }
+  const { today, introduced } = activity(data.logs, now, log => {
+    const id = log.deckId ?? legacy.get(log.deck);
+    if (remaining.has(id)) remaining.set(id, Math.max(0, remaining.get(id) - 1));
+  });
   const ratings = Math.max(0, data.limit - today);
   const fresh = Math.max(0, data.newLimit - introduced);
+  const slotsFor = id => Math.min(fresh, remaining.get(id) ?? fresh);
   const decks = new Map(
     data.decks.map(({ id }) => [id, { total: 0, reviews: 0, fresh: 0 }]),
   );
@@ -39,10 +53,10 @@ export function plan(data, now = Date.now()) {
     counts[card.schedule.reps ? "reviews" : "fresh"]++;
     due.push(card);
   }
-  for (const counts of decks.values()) {
+  for (const [id, counts] of decks) {
     counts.available = Math.min(
       ratings,
-      counts.reviews + Math.min(fresh, counts.fresh),
+      counts.reviews + Math.min(slotsFor(id), counts.fresh),
     );
   }
   // The compact table needs the same order as queue() under a daily cap.
@@ -63,14 +77,30 @@ export function plan(data, now = Date.now()) {
     candidates.sort(byDue);
     // A learning step can become due while the user is recalling a new card.
     // Keep the displayed question ahead of it, even in the final daily slot.
-    const pinned = candidates.includes(active) && (active.schedule.reps > 0 || fresh > 0);
-    const rest = candidates.filter((c) => c !== active);
-    const slots = fresh - (pinned && !active.schedule.reps ? 1 : 0);
-    return [
-      ...(pinned ? [active] : []),
-      ...rest.filter((c) => c.schedule.reps),
-      ...rest.filter((c) => !c.schedule.reps).slice(0, slots),
-    ].slice(0, ratings);
+    // Reserve the active card first, then reviews, then new cards in due order.
+    // An exhausted section must not consume another section's new-card slot.
+    const result = [], budget = new Map(remaining);
+    let slots = fresh;
+    function take(card) {
+      if (!card.schedule.reps) {
+        const left = budget.get(card.deck);
+        if (!slots || left === 0) return;
+        if (left != null) budget.set(card.deck, left - 1);
+        slots--;
+      }
+      result.push(card);
+    }
+    if (!ratings) return result;
+    if (candidates.includes(active)) take(active);
+    for (const c of candidates) {
+      if (result.length === ratings) return result;
+      if (c !== active && c.schedule.reps) take(c);
+    }
+    for (const c of candidates) {
+      if (!slots || result.length === ratings) break;
+      if (c !== active && !c.schedule.reps) take(c);
+    }
+    return result;
   }
   // When new cards are capped, a learning step may still be due before midnight.
   function upcoming(deckId) {
@@ -78,7 +108,7 @@ export function plan(data, now = Date.now()) {
     let next = Infinity, capped = false;
     for (const { deck, schedule } of data.cards) {
       if (deckId && deck !== deckId) continue;
-      const blocked = !ratings || (!fresh && !schedule.reps);
+      const blocked = !ratings || (!schedule.reps && !slotsFor(deck));
       if (blocked && schedule.dueAt < tomorrow) capped = true;
       else next = Math.min(next, +schedule.dueAt);
     }

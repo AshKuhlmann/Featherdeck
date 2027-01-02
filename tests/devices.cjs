@@ -32,24 +32,18 @@ async function appearance(page, device, touchMode) {
   const root = page.locator("html");
   await hit("footer [data-action=guide]");
   await checkSize(page, device + " guide");
-  await hit("dialog [data-action=previewDeck]");
-  await checkSize(page, device + " preview");
-  const preview = page.locator("#deck-preview");
-  assert.doesNotMatch(await preview.innerText(), /Ottawa/);
-  await hit("[data-preview=flip]");
-  assert.match(await preview.innerText(), /Ottawa/);
-  await hit("[data-preview=next]");
-  assert.doesNotMatch(await preview.innerText(), /Ottawa|Pacific/);
-  await hit("[data-preview=prev]");
-  assert.doesNotMatch(await preview.innerText(), /Ottawa/);
+  assert.doesNotMatch(await page.innerText("dialog"), /Preview/);
   await hit("[data-action=close]");
-  await hit("[data-action=overview]");
-  await hit("dialog [data-action=previewDeck]");
-  await hit("[data-action=close]");
+  await hit("[data-action=studyDeck]");
+  assert.equal(await page.locator("dialog[open]").count(), 0);
+  assert.doesNotMatch(await page.innerText(".study"), /Ottawa/);
+  await hit("[data-action=show]");
+  assert.match(await page.innerText(".study"), /Ottawa/);
+  await hit("header [data-action=Decks]");
   await hit("nav [data-action=Stats]");
   assert.match(await page.innerText("main"), /0 reviews in 30 days/);
   await hit("header [data-action=Decks]");
-  console.log(device, "guided preview with no ratings passed");
+  console.log(device, "direct study without a rating passed");
   const automatic = touchMode ? "classic" : "aqua";
   assert.equal(await root.getAttribute("data-look"), automatic);
   const shot = async (name) => {
@@ -162,9 +156,15 @@ async function appearance(page, device, touchMode) {
     if (look === "anki") {
       assert.equal(await page.locator(".deck-list tbody tr").count(), 3);
       assert.deepEqual(await page.locator(".deck-list tbody tr").first().locator("td").allTextContents(), ["5","0","0",""]);
-      await hit(".deck-list [data-action=overview]");
-      await hit("[data-action=close]");
     }
+    await hit("[data-deck] [data-action=options]");
+    await checkSize(page, device + " " + look + " options");
+    assert.doesNotMatch(await page.innerText("dialog"), /Preview|Add card|Browse/);
+    assert.deepEqual(await page.locator(".deck-summary strong").allTextContents(), ["5", "0", "0"]);
+    await shot(look + "-deck-options");
+    await hit("[data-action=close]");
+    await hit(look === "anki" ? ".deck-list tbody td" : "[data-deck] .count");
+    assert.match(await page.innerText(".study"), /Canada/);
     await hit("header [data-action=Browse]");
     await checkSize(page, device + " " + look + " browse");
     const importHeight = await page.locator("#filter + button").evaluate(el => el.offsetHeight);
@@ -458,9 +458,26 @@ async function sections(browser, url) {
       assert.ok(await chapter.isHidden());
       assert.ok(await p.locator(".section-row [data-id=security-1].open").isVisible());
       await korean.click();
-      await chapter.click();
+      await chapter.click({ button: "right" });
       assert.equal(await p.innerText("dialog h2"), "Korean › Chapter 1");
-      await p.click("dialog [data-action=study]");
+      await checkSize(p, look + " chapter options");
+      if (look === "classic") {
+        const saveLimit = async value => {
+          await p.fill("[name=deckLimit]", value);
+          await p.click("dialog form .primary");
+          await p.locator("dialog").waitFor({ state: "hidden" });
+        };
+        await saveLimit("0");
+        await p.reload();
+        await chapter.click();
+        assert.match(await p.innerText("output"), /Daily limit/);
+        assert.equal(await p.locator(".study").count(), 0);
+        await p.click("[data-action=options][data-id=korean-01]");
+        assert.equal(await p.inputValue("[name=deckLimit]"), "0");
+        await saveLimit("");
+      } else await p.click("dialog [data-action=close]");
+      await chapter.click();
+      assert.equal(await p.locator("dialog[open]").count(), 0);
       assert.match(await p.innerText(".study"), /Question 1/);
       await p.click("header [data-action=Decks]");
     }

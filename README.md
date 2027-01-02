@@ -6,7 +6,7 @@ A lightweight, offline-first flashcard app with FSRS spaced repetition that runs
 
 ## Try a card
 
-[Open the quick start](https://ashkuhlmann.github.io/Featherdeck/#start) or choose **Get started** at the bottom of Decks. Try **Preview a card** to flip through examples without using daily study slots or recording reviews. For a specific deck, tap its name and choose **Preview**.
+[Open the quick start](https://ashkuhlmann.github.io/Featherdeck/#start) or tap the **?** at the bottom of Decks. Tap a deck or chapter to start studying immediately. You can reveal the answer and leave without rating it. Only a rating changes the schedule.
 
 Choose **Open Sync** to connect your private library. On a device with existing progress, download a backup first and check the counts in the confirmation. Choose **Combine** when offered to retain both sets of decks. On fresh devices, connect before changing the sample library. Avoid importing the same pack by hand on several devices.
 
@@ -16,7 +16,7 @@ Use Featherdeck in a current browser with JavaScript and IndexedDB enabled. The 
 
 1. **iPhone, iPad or iPad mini** — Open [Featherdeck](https://ashkuhlmann.github.io/Featherdeck/) in Safari. Tap **Share → Add to Home Screen**. If offered, turn on **Open as Web App**, then tap **Add**. On other devices, use the browser’s install option or bookmark the page.
 2. Open the app online and wait for **Ready offline** before disconnecting. When offline caching is unavailable, keep using the browser online. Use the same browser profile or Home Screen icon each time. Before switching, download a backup. Installed apps and browser tabs can keep separate libraries.
-3. Try a starter deck or choose **New deck** and **Add card**. Use the three dots for deck actions. **Settings → Backups & data → Remove unused sample decks** removes only matching example decks without reviews.
+3. Try a starter deck or choose **New deck** and **Add card**. Use the gear or right-click a deck for options. Open **Browse** to search, edit or import cards. **Settings → Backups & data → Remove unused sample decks** removes only matching example decks without reviews.
 4. Recall the answer, reveal it, then choose Again for a missed answer, Hard for difficult recall, Good for normal recall or Easy for effortless recall. Use Undo for the latest rating before it syncs.
 
 **Moving between devices** — Cards stay on the device where you created them. For a one-time move, download a backup and restore it on the other device. For ongoing updates, [connect each device](#sync-across-devices) once. Installing the app alone does not connect a device.
@@ -24,6 +24,8 @@ Use Featherdeck in a current browser with JavaScript and IndexedDB enabled. The 
 **Updates** — Open Featherdeck online. A new release downloads in the background. Return to **Decks** to let the app reload after your dialog, study session or sync has finished. From build 13, **Settings → Check for updates** shows the installed build and checks for a newer one. Close Settings and return to Decks to apply it. On older versions, tap **Update available** if shown or close all Featherdeck windows and reopen the Home Screen app online. Keep your site data.
 
 The bundled [ts-fsrs 6.0.1](https://www.npmjs.com/package/ts-fsrs/v/6.0.1) scheduler uses FSRS-7 with 1 and 10 minute learning steps and a 10 minute relearning step. Change daily limits, retention and backup reminders in **Settings → Study settings**. Tap **Save settings** to apply them to future ratings. Daily new and total rating caps are shared across decks and reset at local midnight. A deck shows its availability if studied next. The overall queue applies the shared caps once.
+
+**Deck options** — Tap the gear beside a deck or right-click its row to see today's counts, set an optional daily new-card cap, rename the deck or delete it. Leave the cap blank to use the shared budget. Set it to 0 to pause new cards while keeping reviews. For example, with a shared limit of 20, setting Korean to 8 allows up to 8 new Korean cards and leaves at least 12 slots for other decks. Caps sync with the deck.
 
 **Stats → History** shows the last seven calendar days and your review log, newest first. A first rating counts as new. Each later rating counts as a repeat, including a second attempt on the same day. Choose **Show more** for the next 50 reviews. The dates follow the device’s local time.
 
@@ -59,7 +61,7 @@ The app and browser tab use a matching icon. When adding Featherdeck to an Apple
 - **Aqua** retains the former Minimal design, including the silver toolbar, blue controls and folder icons. Devices that had selected the old Minimal open in Aqua.
 - **Classic** keeps the stitched leather toolbar, ruled notebook and glossy iOS 6-style controls.
 - **Modern** uses softly raised buttons, rounded cards and indigo highlights.
-- **Anki** uses a compact desktop-style table. New, Learn and Due show available cards under your daily limits, assuming you study that deck next. Select a deck name for its study overview, the gear for options, or **Study Now** to study across decks. Use **Decks** to return home. This look retains Featherdeck’s own scheduling, sync and import behavior.
+- **Anki** uses a compact desktop-style table. New, Learn and Due show available cards under your daily limits, assuming you study that deck next. Select a deck name or count to start studying, the gear for options, or **Study Now** to study across decks. Use **Decks** to return home. This look retains Featherdeck’s own scheduling, sync and import behavior.
 
 ## Cards and imports
 
