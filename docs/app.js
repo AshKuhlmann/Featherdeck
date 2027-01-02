@@ -324,7 +324,9 @@ function deckRows(decks, columns) {
       const attrs = ' data-deck="' + esc(d.id) + '"' + (hidden ? " hidden" : "");
       const gear = tool("options", "gear", "Options for " + esc(deckLabel(d)), d.id);
       if (columns) {
-        const cells = columns.get(d.id).map(v => '<td class="' + (v ? "" : "zero") + '">' + v + '</td>').join("");
+        const cells = columns.get(d.id).map(v => '<td class="' + (v ? "" : "zero") + '">' +
+          btn("studyDeck", v, "plain deck-number", d.id).replace("<button", '<button tabindex="-1"') +
+          '</td>').join("");
         return '<tr' + (subject ? ' class="section-row"' : "") + attrs + '><th scope="row">' +
           btn("studyDeck", esc(label), "open", d.id) + "</th>" + cells +
           "<td>" + gear + "</td></tr>";
@@ -334,7 +336,7 @@ function deckRows(decks, columns) {
         (subject && sections.length === 1 ? "" : "<small>" + total(size) + "</small>") + "</span>";
       return '<div class="row' + (subject ? " section-row" : "") + '"' + attrs + '>' +
         btn("studyDeck", title, "open", d.id) +
-        '<span class="count">' + (size ? available + " due" : "Empty") + "</span>" +
+        btn("studyDeck", size ? available + " due" : "Empty", "count", d.id) +
         gear + "</div>";
     });
     return header + rows.join("");

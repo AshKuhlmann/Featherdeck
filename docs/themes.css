@@ -479,7 +479,7 @@
 [data-look="classic"] .row .count::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: 9px 0;
   z-index: -1;
   border-radius: 20px;
   background: linear-gradient(#52647c, #687b93);
@@ -1209,7 +1209,16 @@ dialog[data-preference] > .between [data-action=settings] svg { width: 23px; hei
 }
 
 /* Deck names and counts start a session. Only the gear opens settings. */
-[data-deck] { cursor: pointer; }
+[data-deck] { cursor: pointer; touch-action: manipulation; }
+.deck-list [data-deck] td:not(:last-child) { padding: 0; }
+.deck-list button.deck-number {
+  width: 100%;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  overflow-wrap: anywhere;
+  background: transparent;
+}
 [data-deck] .count { font-weight: 600; text-align: center; }
 :root [data-deck] button[data-action=options] {
   color: var(--dim);
