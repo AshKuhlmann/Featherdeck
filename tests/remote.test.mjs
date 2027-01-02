@@ -122,13 +122,14 @@ test("private pack sync uploads only changes and retains an independent offline 
   const { forgetSources } = await import("../docs/remote.js");
   const scheduler = await FSRS.DefaultScheduler({});
   const refs = ["c".repeat(40)];
+  const published = (sha) => [...listing(sha), { type: "file", name: "lesson.json", sha: refs[0] }];
   const fixture = {
     format: "featherdeck-pack-1", decks: [{ id: "one", name: "Lesson", color: 0 }],
     notes: ["a", "b"].map((letter) =>
       ["fd-" + letter.repeat(24), "one", "question " + letter, "answer", "Basic", ""]),
   };
   const index = { ...base, version: 2, decks: fixture.decks, packs: refs, removed: [] };
-  const replies = [{ private: true }, listing(sha), blob(index), blob(fixture)];
+  const replies = [{ private: true }, published(sha), blob(index), blob(fixture)];
   const calls = api(t, replies);
   globalThis.confirm = () => true;
   t.after(() => { delete globalThis.confirm; });
@@ -137,8 +138,12 @@ test("private pack sync uploads only changes and retains an independent offline 
   const first = await exchange(options(connect));
   assert.equal(first.checked.cards.length, 2);
   assert.equal(calls.length, 4);
+  // An unlisted reference must fail before a cached pack is used, too.
+  replies.push({ private: true }, listing(sha), blob(index));
+  await assert.rejects(exchange(options(connect)), /pack is missing/);
+  assert.equal(calls.length, 7);
   const next = "e".repeat(40);
-  replies.push({ private: true }, listing(sha), blob(index), { content: { sha: next } });
+  replies.push({ private: true }, published(sha), blob(index), { content: { sha: next } });
   first.checked.cards[1].back = "edited";
   await exchange(options({ ...connect, data: { ...first.checked, pending: true, syncSha: sha } }));
   const uploaded = JSON.parse(Buffer.from(JSON.parse(calls.at(-1).init.body).content, "base64"));
@@ -146,12 +151,25 @@ test("private pack sync uploads only changes and retains an independent offline 
   assert.equal(uploaded.cards[0].back, "edited");
   assert.deepEqual(uploaded.packs, refs);
   forgetSources();
-  replies.push({ private: true }, listing(next), blob(uploaded), blob(fixture));
+  replies.push({ private: true }, published(next), blob(uploaded), blob(fixture));
   const second = await exchange(options(connect));
   assert.deepEqual(second.checked, first.checked);
   assert.equal(calls.filter(({ init }) => init.method === "PUT").length, 1);
   forgetSources();
-  replies.push({ private: true }, listing(next), blob(uploaded), new Response("", { status: 404 }));
+  replies.push({ private: true }, published(next), blob(uploaded), new Response("", { status: 404 }));
   await assert.rejects(exchange(options(connect)), /404/);
   assert.equal(calls.filter(({ init }) => init.method === "PUT").length, 1);
+});
+
+test("unlisted pack IDs cannot trigger a blob read or write", async (t) => {
+  const pack = "d".repeat(40);
+  const index = { ...base, version: 2, packs: [pack], removed: [] };
+  const calls = api(t, [{ private: true }, [
+    ...listing(sha), { type: "file", name: "other.json", sha: "b".repeat(40) },
+    { type: "dir", name: "wrong.json", sha: pack },
+  ], blob(index)]);
+  await assert.rejects(exchange(options({ data: { ...base, rev: 1 }, automatic: false })),
+    /pack is missing/);
+  assert.equal(calls.length, 3);
+  assert.ok(calls.every(({ url, init }) => !url.includes(pack) && init.method === "GET"));
 });

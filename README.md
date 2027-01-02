@@ -4,6 +4,12 @@
 
 A lightweight, offline-first flashcard app with FSRS spaced repetition that runs in your browser and keeps your data on your device.
 
+## Try a card
+
+[Open the quick start](https://ashkuhlmann.github.io/Featherdeck/#start) or choose **Get started** at the bottom of Decks. Try **Preview a card** to flip through examples without using daily study slots or recording reviews. For a specific deck, tap its name and choose **Preview**.
+
+Choose **Open Sync** to connect your private library. On a device with existing progress, download a backup first and check the counts in the confirmation. Choose **Combine** when offered to retain both sets of decks. On fresh devices, connect before changing the sample library. Avoid importing the same pack by hand on several devices.
+
 ## Install and study
 
 Use Featherdeck in a current browser with JavaScript and IndexedDB enabled. The layout follows your available window, including landscape orientation and narrow iPad windows. Installation is optional.

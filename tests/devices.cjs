@@ -30,6 +30,26 @@ async function appearance(page, device, touchMode) {
     else await target.click();
   };
   const root = page.locator("html");
+  await hit("footer [data-action=guide]");
+  await checkSize(page, device + " guide");
+  await hit("dialog [data-action=previewDeck]");
+  await checkSize(page, device + " preview");
+  const preview = page.locator("#deck-preview");
+  assert.doesNotMatch(await preview.innerText(), /Ottawa/);
+  await hit("[data-preview=flip]");
+  assert.match(await preview.innerText(), /Ottawa/);
+  await hit("[data-preview=next]");
+  assert.doesNotMatch(await preview.innerText(), /Ottawa|Pacific/);
+  await hit("[data-preview=prev]");
+  assert.doesNotMatch(await preview.innerText(), /Ottawa/);
+  await hit("[data-action=close]");
+  await hit("[data-action=overview]");
+  await hit("dialog [data-action=previewDeck]");
+  await hit("[data-action=close]");
+  await hit("nav [data-action=Stats]");
+  assert.match(await page.innerText("main"), /0 reviews in 30 days/);
+  await hit("nav [data-action=Decks]");
+  console.log(device, "guided preview with no ratings passed");
   assert.equal(await root.getAttribute("data-look"), "default");
   for (const look of ["minimal", "classic", "default"]) {
     await hit("[data-action=settings]");
@@ -148,7 +168,11 @@ async function desktop(browser, url) {
   page.on("pageerror", (e) => errors.push(e.message));
   page.setDefaultTimeout(12000);
   try {
-    await page.goto(url);
+    await page.goto(url + "#start");
+    await page.locator("dialog[open] .guide").waitFor();
+    await page.locator("dialog [data-action=sync]").click();
+    assert.match(await page.locator("dialog a").getAttribute("href"), /contents=write/);
+    await page.locator("dialog [data-action=close]").click();
     await page.locator(".hero [data-action=study]").waitFor();
     await checkSize(page, "desktop");
     await appearance(page, browser.browserType().name() + "-desktop", false);

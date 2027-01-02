@@ -77,6 +77,8 @@ export async function exchange({
     if (!Array.isArray(index.packs) || !index.packs.length ||
         new Set(index.packs).size !== index.packs.length)
       throw Error("Invalid library index.");
+    if (index.packs.some((ref) => !published.has(ref)))
+      throw Error("Sync paused. A referenced deck pack is missing from the private repository. Your local library is unchanged.");
     const cards = [];
     for (const ref of index.packs) {
       if (!sources.has(ref)) {
@@ -96,9 +98,13 @@ export async function exchange({
     throw new TypeError("Offline");
   if ((await api("")).private !== true)
     throw Error("Sync requires a private repository.");
-  const file = (await api("/contents/")).find(
-    (f) => f.name === "library.json",
-  );
+  const files = await api("/contents/");
+  const file = files.find((f) => f.name === "library.json");
+  // A pack must be a committed JSON file in this private repository's
+  // current root. An index alone cannot authorize arbitrary blob reads.
+  const published = new Set(files.filter((f) =>
+    f.type === "file" && f.name !== "library.json" && f.name.endsWith(".json"),
+  ).map((f) => f.sha));
   let sha = file?.sha;
   if (!sha && (downloadOnly || data.syncSha))
     throw Error(

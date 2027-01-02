@@ -984,6 +984,61 @@ function syncBadge() {
   return btn("sync", label, "sync-status");
 }
 
+function quickStart() {
+  const first = data.cards[0];
+  modal("Get started", `<div class="guide">
+    <h3>Try a card</h3>
+    <p>Open any deck and choose Preview. Flip cards without changing your schedule or review count.</p>
+    ${first ? btn("previewDeck", "Preview a card", "primary full", first.deck) : btn("new", "Create a deck", "primary full")}
+    <h3>Bring your decks here</h3>
+    <p>Use Sync on each device for private decks. If you’ve already studied here, download a backup and choose Combine when offered.</p>
+    ${btn("sync", "Open Sync", "full")}
+    <h3>Study at your pace</h3>
+    <p>Open a deck and choose Study now. Recall the answer before revealing it. Use Again for a miss, Hard for a difficult success, Good for normal recall or Easy for instant recall.</p>
+    <p>Stats shows your streak and upcoming reviews. Settings has daily limits, themes and optional voices.</p>
+    <div class="flex wrap">${btn("Stats", "View stats")}${btn("settings", "Settings")}</div>
+  </div>`);
+}
+
+// A preview operates on a read-only snapshot of deck membership. It never
+// changes the active queue, writes to IndexedDB or emits a rating.
+function previewDeck(id) {
+  const cards = data.cards.filter((card) => card.deck === id);
+  if (!cards.length) return toast("This deck has no cards yet.");
+  let index = 0, answer = false;
+  modal("Preview", '<div id="deck-preview"></div>');
+  const panel = $("#deck-preview");
+  function paint(focus) {
+    const card = cards[index];
+    const front = card.voice ? "What does " + card.voice + " mean?" : card.front;
+    panel.innerHTML = `<div class="eyebrow">${esc(deck(id).name)} · ${index + 1} / ${cards.length}</div>
+      <div class="sample" aria-live="polite">
+        <div class="text">${card.kind === "Cloze" ? renderCloze(card, answer) : esc(front)}</div>
+        ${card.image ? '<img src="' + card.image + '" alt="Card illustration">' : ""}
+        ${answer && card.back ? '<hr><div class="text">' + esc(card.back) + "</div>" : ""}
+      </div>
+      <button type="button" class="primary full" data-preview="flip">${answer ? "Hide answer" : "Show answer"}</button>
+      <div class="flex between">
+        <button type="button" data-preview="prev" ${index === 0 ? "disabled" : ""}>Previous</button>
+        <button type="button" data-preview="next" ${index === cards.length - 1 ? "disabled" : ""}>Next</button>
+      </div>
+      <small>No ratings or schedule changes.</small>`;
+    if (focus) panel.querySelector('[data-preview="flip"]').focus({ preventScroll: true });
+  }
+  panel.onclick = (event) => {
+    const step = event.target.closest("button")?.dataset.preview;
+    if (!step) return;
+    if (step === "flip") answer = !answer;
+    else {
+      index += step === "next" ? 1 : -1;
+      answer = false;
+      dialog.scrollTop = 0;
+    }
+    paint(true);
+  };
+  paint(false);
+}
+
 function syncDialog() {
   const last = data.syncedAt
     ? "Last sync " + new Date(data.syncedAt).toLocaleString()
@@ -996,8 +1051,10 @@ function syncDialog() {
  <form id="connect">
  ${token
    ? "<p>Connected to Featherdeck-data</p>"
-   : `<details><summary>Connect your GitHub account</summary>
- <p>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">GitHub token settings</a>. Select only Featherdeck-data and set Contents to Read and write. Use a separate expiring token on each device.</p></details>
+   : `<details open><summary>Connect your GitHub account</summary>
+ <ol class="setup-steps"><li>Open <a href="https://github.com/settings/personal-access-tokens/new?name=Featherdeck&amp;description=Private+study+sync&amp;contents=write" target="_blank" rel="noreferrer">GitHub token settings</a>. Add the device name and choose an expiration.</li>
+ <li>Under Only select repositories, choose <strong>Featherdeck-data</strong> alone. Check that Contents is set to Read and write.</li>
+ <li>Generate the token and paste it below. Keep it private and use a separate token per device.</li></ol></details>
  <input type="text" name="username" autocomplete="username" value="AshKuhlmann" hidden>
  <label>GitHub token<input type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required id="token" placeholder="github_pat_…"></label>`}
  <label class="toggle"><input type="checkbox" id="autoSync" ${!token || auto ? "checked" : ""}>Sync automatically when online</label>
@@ -1402,6 +1459,10 @@ async function action(a, id) {
       return render();
     case "restore":
       return $("#restore").click();
+    case "guide":
+      return quickStart();
+    case "previewDeck":
+      return previewDeck(id);
     case "sync":
       return syncDialog();
     case "pull":
@@ -1504,6 +1565,7 @@ function showStatus() {
     icon("check") +
     offline +
     syncBadge() +
+    (page === "Decks" ? btn("guide", "Get started", "plain") : "") +
     (registration?.waiting ? btn("update", "Update available") : "");
 }
 async function checkOffline() {
@@ -1618,6 +1680,10 @@ async function init() {
   document.addEventListener("visibilitychange", refreshIfDue);
   dialog.addEventListener("close", refreshIfDue);
   render();
+  if (location.hash === "#start") {
+    history.replaceState(null, "", location.pathname + location.search);
+    quickStart();
+  }
   startSync().catch(() => {
     paused = "Reconnect in Sync to resume automatic updates.";
     showStatus();
@@ -1646,11 +1712,11 @@ function expand(c) {
     ordinal,
   }));
 }
-function renderCloze(c) {
+function renderCloze(c, revealed = shown) {
   return esc(c.front).replace(cloze, (_, text) => {
     const { n, answer, hint } = parts(text);
     if (n !== (c.ordinal || 1)) return answer;
-    return shown ? "<mark>" + answer + "</mark>" : "[" + (hint || "…") + "]";
+    return revealed ? "<mark>" + answer + "</mark>" : "[" + (hint || "…") + "]";
   });
 }
 function updateNote(original, values) {
@@ -1698,6 +1764,7 @@ function overview(id) {
  <div class="flex between">Learning <strong>${q.length - review - fresh}</strong></div>
  <div class="flex between">To review <strong>${review}</strong></div>
  ${q.length ? btn("study", "Study now", "primary", id) : "<p>" + esc(nextReview(upcoming(id))) + "</p>"}
+ ${data.cards.some((card) => card.deck === id) ? btn("previewDeck", "Preview", "full", id) : ""}
  <div class="flex wrap">${btn("add", "Add card", "", id) + btn("open", "Browse", "", id) + btn("options", "Options", "", id)}</div></div>`,
   );
 }
