@@ -76,3 +76,36 @@ export function compact(library, packs, originals) {
   });
   return { ...library, version: 2, packs, removed: [...remaining.keys()], cards };
 }
+
+// Derive subjects without changing IDs or names in packs, backups and sync.
+// A renamed deck can opt out or use Subject::Section.
+export function deckPath({ id, name }) {
+  const custom = name.match(/^(.+?)::(.+)$/);
+  if (custom && custom[1].trim() && custom[2].trim())
+    return [custom[1].trim(), custom[2].trim()];
+  if (/^korean-\d+(-\d+)?$/.test(id) && /^Korean · Chapter \d/.test(name))
+    return ["Korean", name.slice("Korean · ".length).replace(/^Chapter 0+(?=\d)/, "Chapter ")];
+  if (/^security-\d+$/.test(id) && /^Security\+ · \d/.test(name))
+    return ["Security+", name.slice("Security+ · ".length)
+      .replace(/^1\.0 General Security Concepts$/, "1.0 General Security")];
+  return ["", name];
+}
+
+export function deckLabel(deck) {
+  return deckPath(deck).filter(Boolean).join(" › ");
+}
+
+export function deckGroups(decks) {
+  const groups = [], bySubject = new Map();
+  for (const deck of decks) {
+    const [subject, label] = deckPath(deck);
+    let group = bySubject.get(subject);
+    if (!group) {
+      group = { subject, sections: [] };
+      groups.push(group);
+      if (subject) bySubject.set(subject, group);
+    }
+    group.sections.push({ deck, label });
+  }
+  return groups;
+}

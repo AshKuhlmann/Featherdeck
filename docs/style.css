@@ -24,6 +24,10 @@
   box-sizing: border-box;
 }
 body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   -webkit-text-size-adjust: 100%;
@@ -530,6 +534,7 @@ progress::-webkit-progress-value {
   color: var(--green);
 }
 body > footer {
+  margin-block: auto clamp(12px, 2.5vh, 28px);
   flex-wrap: wrap;
   padding-bottom: env(safe-area-inset-bottom);
 }

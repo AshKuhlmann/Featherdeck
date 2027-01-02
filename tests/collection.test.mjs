@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import FSRS from "../docs/fsrs.js";
 import { statistics } from "../docs/stats.js";
 import { spoken, phrases, narrator, voices } from "../docs/speech.js";
-import { unpack, additions, hydrate, compact } from "../docs/pack.js";
+import { deckGroups, deckLabel, unpack, additions, hydrate, compact } from "../docs/pack.js";
 import { parseBackup, shared } from "../docs/library.js";
 import { merge } from "../docs/merge.js";
 
@@ -84,4 +84,23 @@ test("statistics use local dates, review-only recall and independent deck filter
   assert.deepEqual(stats.calendar.map((d) => d.count), [0, 0, 0, 0, 1, 1, 2]);
   assert.equal(statistics(lib, "other", 90, now).total, 0);
   assert.equal(statistics(data(), "", 30, now).streak, 0);
+});
+
+test("existing source packs form sections without changing the synced decks", () => {
+  const decks = [
+    { id: "korean-01", name: "Korean · Chapter 01" },
+    { id: "security-1", name: "Security+ · 1.0 General Security Concepts" },
+    { id: "personal", name: "My · Notes" },
+    { id: "korean-02", name: "Korean · Chapter 02" },
+    { id: "study", name: "Korean::Practice" },
+    { id: "security-2", name: "My custom name" },
+  ];
+  const before = structuredClone(decks);
+  const groups = deckGroups(decks);
+  assert.deepEqual(groups.map(g => g.subject), ["Korean", "Security+", "", ""]);
+  assert.deepEqual(groups[0].sections.map(s => s.label), ["Chapter 1", "Chapter 2", "Practice"]);
+  assert.equal(groups[1].sections[0].deck, decks[1]);
+  assert.equal(deckLabel(decks[1]), "Security+ › 1.0 General Security");
+  assert.equal(deckLabel(decks[5]), decks[5].name);
+  assert.deepEqual(decks, before);
 });

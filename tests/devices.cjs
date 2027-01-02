@@ -350,10 +350,87 @@ async function desktop(browser, url) {
   }
 }
 
+async function sections(browser, url) {
+  const p = await browser.newPage({ viewport: { width: 960, height: 930 } });
+  p.setDefaultTimeout(9000);
+  const shot = async name => {
+    if (process.env.SHOTS && browser.browserType() === webkit)
+      await p.screenshot({ path: process.env.SHOTS + "/groups-" + name + ".png", fullPage: true });
+  };
+  try {
+    await p.goto(url);
+    await p.click("header [data-action=Browse]");
+    await p.click("main [data-action=import]");
+    const decks = [
+      { id: "security-1", name: "Security+ · 1.0 General Security Concepts", color: 0 },
+      { id: "korean-01", name: "Korean · Chapter 01", color: 1 },
+    ];
+    const notes = decks.map((d, i) => ["fd-" + String(i + 1).repeat(24), d.id,
+      "Question " + i, "Answer " + i, "Basic", ""]);
+    await p.setInputFiles("[name=file]", {
+      name: "lessons.json", mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify({ format: "featherdeck-pack-1", decks, notes })),
+    });
+    await p.waitForSelector("dialog .sample");
+    await p.click("form .primary");
+    await p.waitForSelector("dialog", { state: "hidden" });
+    await p.click("header [data-action=Decks]");
+    p.on("dialog", d => d.accept());
+    await p.click("header [data-action=settings]");
+    await p.click("dialog [data-id=library]");
+    await p.click("[data-action=examples]");
+    await p.waitForSelector("dialog", { state: "hidden" });
+    for (const look of ["classic", "anki", "aqua", "modern", "minimal"]) {
+      await p.evaluate(look => {
+        localStorage.setItem("featherdeck-look-v2", look);
+        localStorage.setItem("featherdeck-mode", "light");
+      }, look);
+      await p.reload();
+      const korean = p.locator('.subject[data-id=Korean]');
+      const chapter = p.locator('.section-row [data-id=korean-01].open');
+      await korean.waitFor();
+      assert.equal(await p.locator(".subject").count(), 2);
+      assert.equal(await chapter.innerText(), "Chapter 1");
+      assert.equal(await p.locator(".section-row [data-id=security-1].open").innerText(), "1.0 General Security");
+      await p.setViewportSize({ width: 960, height: 930 });
+      const bottom = await p.locator("body > footer").evaluate(el => innerHeight - el.getBoundingClientRect().bottom);
+      assert.ok(bottom >= 0 && bottom <= 30, look + " footer gap " + bottom);
+      if (look === "classic") {
+        await p.hover(".brand");
+        await p.mouse.down();
+        assert.ok(await p.locator(".brand").evaluate(el => {
+          const s = getComputedStyle(el);
+          return s.backgroundImage === "none" && s.boxShadow === "none" && el.scrollWidth <= el.clientWidth + 1;
+        }));
+        await shot("pressed");
+        await p.mouse.up();
+      }
+      await shot(look);
+      await p.setViewportSize({ width: 320, height: 600 });
+      await checkSize(p, "grouped " + look);
+      await shot(look + "-phone");
+      await korean.click();
+      assert.equal(await korean.getAttribute("aria-expanded"), "false");
+      assert.ok(await chapter.isHidden());
+      assert.ok(await p.locator(".section-row [data-id=security-1].open").isVisible());
+      await korean.click();
+      await chapter.click();
+      assert.equal(await p.innerText("dialog h2"), "Korean › Chapter 1");
+      await p.click("dialog [data-action=study]");
+      assert.match(await p.innerText(".study"), /Question 1/);
+      await p.click("header [data-action=Decks]");
+    }
+    console.log(browser.browserType().name(), "source sections, brand press and status placement passed");
+  } finally {
+    await p.close();
+  }
+}
+
 module.exports = async function checkDevices(url) {
   for (const engine of [webkit, chromium, firefox]) {
     const browser = await engine.launch();
     try {
+      await sections(browser, url);
       await desktop(browser, url);
       if (engine === firefox) continue;
       await touch(browser, url, "iPhone", "iPhone 13", 390, 844);

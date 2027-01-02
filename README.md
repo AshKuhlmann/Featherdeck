@@ -79,6 +79,8 @@ Front,Back,Type
 
 Choose **Browse → Import cards** to add a Featherdeck deck pack. Review the preview, then confirm. Packs supply their own deck names. Existing identities keep edits and scheduling. The same pack can be imported again without doubling existing cards. Deleted cards can be reintroduced on a later import. A regular backup belongs under **Restore file**.
 
+**Subjects and sections** — On Decks, tap **Korean** or **Security+** to collapse or expand its sections. Tap **Chapter 1** or **1.0 General Security** to study that section. Existing imports appear automatically with the same cards and review progress. Future chapter and domain imports join the same subjects. To group your own decks, use a name like `Korean::Practice` when creating or renaming one. The subject shows the total number of cards. Daily limits still apply across the whole library.
+
 To make a pack from trusted local source checkouts, run this from the Featherdeck repository with Python 3.9 or later. The defaults are the first domain and first chapter. Omit either source to build just one.
 
 ```sh

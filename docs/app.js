@@ -6,7 +6,7 @@ import { installed, speak, stopSpeech, removeSpeech } from "./speech.js";
 import { statistics } from "./stats.js";
 import { activity, plan } from "./study.js";
 import { notes, fingerprint } from "./import.js";
-import { additions, unpack } from "./pack.js";
+import { additions, deckGroups, deckLabel, unpack } from "./pack.js";
 import { exchange, forgetSources, readToken, rememberToken } from "./remote.js";
 const $ = (q) => document.querySelector(q),
   main = $("main"),
@@ -291,49 +291,64 @@ function home() {
   const { decks, queue, upcoming, stages, today } = plan(data),
     q = queue(),
     n = q.filter((c) => !c.schedule.reps).length;
-  if (look === "anki") return ankiHome(stages(), q, upcoming, today);
+  if (look === "anki") return ankiHome(decks, stages(), q, upcoming, today);
   main.innerHTML = `<section class="hero"><div class="eyebrow">${new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</div>
  <h1>${q.length ? total(q.length) + " due" : data.cards.length ? "All caught up" : "Ready to learn?"}</h1>
  <p>${q.length ? n + " new &nbsp; · &nbsp; " + (q.length - n) + " to review" : data.cards.length ? esc(nextReview(upcoming())) : "Create your first cards to get started."}</p>
  ${q.length ? btn("study", "Study now " + icon("arrow"), "primary") : btn(data.decks.length ? "add" : "new", icon("plus") + (data.decks.length ? "Add card" : "New deck"), "primary")}</section>
  ${data.remind && Date.now() - data.backup >= 86400000 * data.remind ? btn("backup", "Time for a backup · Download now", "full") : ""}
  ${heading("Your decks", '<div class="flex wrap">' + (data.decks.length ? btn("add", "Add card", "plain") : "") + btn("new", icon("plus") + "New deck") + "</div>")}
- <section class="panel">${data.decks
-   .map((d) => {
-     const { available: count, total: size } = decks.get(d.id);
-     return (
-       '<div class="row">' +
-       btn(
-         "overview",
-         tile(d.color) +
-           "<span>" +
-           esc(d.name) +
-           "<small>" +
-           total(size) +
-           "</small></span>",
-         "open",
-         d.id,
-       ) +
-       btn(
-         count ? "study" : "open",
-         count ? count + " due" : "View",
-         "count",
-         d.id,
-       ) +
-       tool("options", "more", "Deck options", d.id) +
-       "</div>"
-     );
-   })
-   .join("")}</section>`;
+ <section class="panel">${deckRows(decks)}</section>`;
 }
-// A compact deck browser using the same scheduler, limits and actions as other looks.
-function ankiHome(columns, q, upcoming, today) {
-  const rows = data.decks.map((d) => {
-    const cells = columns.get(d.id);
-    return '<tr><th scope="row">' + btn("overview", esc(d.name), "open", d.id) + "</th>" +
-      cells.map((v) => '<td class="' + (v ? "" : "zero") + '">' + v + "</td>").join("") +
-      "<td>" + tool("options", "gear", "Deck options", d.id) + "</td></tr>";
+// Only sections own cards. Never sum due counts across a shared daily limit.
+const folded = new Set();
+function deckRows(decks, columns) {
+  return deckGroups(data.decks).map(({ subject, sections }) => {
+    const hidden = folded.has(subject);
+    let header = "";
+    if (subject) {
+      const size = sections.reduce((sum, { deck }) => sum + decks.get(deck.id).total, 0);
+      const button = '<button type="button" class="open subject" data-action="fold" data-id="' +
+        esc(subject) + '" aria-expanded="' + !hidden + '">' +
+        (columns ? "" : tile(sections[0].deck.color)) + "<span>" + esc(subject) +
+        "</span><small>" + total(size) + "</small>" + icon("chevron") + "</button>";
+      header = columns ? '<tr><th colspan="5">' + button + '</th></tr>' : '<div class="row">' + button + '</div>';
+    }
+    const rows = sections.map(({ deck: d, label }) => {
+      const attrs = hidden ? " hidden" : "";
+      if (columns) {
+        const cells = columns.get(d.id).map(v => '<td class="' + (v ? "" : "zero") + '">' + v + '</td>').join("");
+        return '<tr' + (subject ? ' class="section-row"' : "") + attrs + '><th scope="row">' +
+          btn("overview", esc(label), "open", d.id) + "</th>" + cells +
+          "<td>" + tool("options", "gear", "Deck options", d.id) + "</td></tr>";
+      }
+      const { available, total: size } = decks.get(d.id);
+      const title = (subject ? "" : tile(d.color)) + "<span>" + esc(label) +
+        (subject && sections.length === 1 ? "" : "<small>" + total(size) + "</small>") + "</span>";
+      return '<div class="row' + (subject ? " section-row" : "") + '"' + attrs + '>' +
+        btn("overview", title, "open", d.id) +
+        btn(available ? "study" : "open", available ? available + " due" : "View", "count", d.id) +
+        tool("options", "more", "Deck options", d.id) + "</div>";
+    });
+    return header + rows.join("");
   }).join("");
+}
+
+function toggleSubject(button) {
+  const subject = button.dataset.id;
+  const hide = !folded.has(subject);
+  if (hide) folded.add(subject);
+  else folded.delete(subject);
+  button.setAttribute("aria-expanded", String(!hide));
+  let row = button.closest("tr, .row").nextElementSibling;
+  while (row?.classList.contains("section-row")) {
+    row.hidden = hide;
+    row = row.nextElementSibling;
+  }
+}
+
+function ankiHome(decks, columns, q, upcoming, today) {
+  const rows = deckRows(decks, columns);
   main.innerHTML = `<table class="deck-list" aria-label="Decks">
     <thead><tr><th scope="col">Deck</th><th scope="col">New</th><th scope="col">Learn</th>
     <th scope="col">Due</th><th scope="col" aria-label="Options"></th></tr></thead>
@@ -397,7 +412,7 @@ function form(title, body, submit, run) {
 }
 function options(id) {
   modal(
-    deck(id).name,
+    deckLabel(deck(id)),
     '<div class="stack">' +
       btn("add", "Add card", "primary", id) +
       btn("open", "Browse cards", "", id) +
@@ -410,7 +425,7 @@ function options(id) {
 function deckForm(id) {
   form(
     id ? "Rename deck" : "New deck",
-    `<label>Deck name<input autofocus name="name" required maxlength="90" value="${esc(deck(id)?.name || "")}" placeholder="e.g. Spanish vocabulary"></label>`,
+    `<label>Deck name<input autofocus name="name" required maxlength="90" value="${esc(deck(id)?.name || "")}" placeholder="e.g. Spanish vocabulary"></label><small>Use Subject::Section to group decks, e.g. Korean::Chapter 2.</small>`,
     id ? "Save" : "Create deck",
     (v) => {
       const name = v.name.trim();
@@ -435,7 +450,7 @@ function choices(id) {
   return data.decks
     .map(
       (d) =>
-        `<option value="${d.id}" ${id === d.id ? "selected" : ""}>${esc(d.name)}</option>`,
+        `<option value="${d.id}" ${id === d.id ? "selected" : ""}>${esc(deckLabel(d))}</option>`,
     )
     .join("");
 }
@@ -474,7 +489,7 @@ function results(max = 50) {
             "<span>" +
               esc(c.front) +
               "<small>" +
-              esc(deck(c.deck).name) +
+              esc(deckLabel(deck(c.deck))) +
               " · " +
               esc(c.back || c.kind) +
               "</small></span>",
@@ -677,7 +692,7 @@ function study() {
     : "";
 
   main.innerHTML =
-    heading(filter ? deck(filter).name : "All decks", btn("Decks", "Finish")) +
+    heading(filter ? deckLabel(deck(filter)) : "All decks", btn("Decks", "Finish")) +
     '<div class="flex between"><small>' +
     completed +
     " done · " +
@@ -697,7 +712,7 @@ function study() {
   }
   const c = current,
     front = esc(c.voice && !installed() ? "What does " + c.voice + " mean?" : c.front);
-  main.innerHTML += `<section class="panel study"><div class="eyebrow">${esc(deck(c.deck).name)}</div>
+  main.innerHTML += `<section class="panel study"><div class="eyebrow">${esc(deckLabel(deck(c.deck)))}</div>
  <div class="text">${c.kind === "Basic" ? front : renderCloze(c)}</div>
 
  ${c.image ? '<img src="' + c.image + '" alt="Card illustration">' : ""}
@@ -785,7 +800,7 @@ function appearance() {
     </div>
     <small id="look-note">Auto uses light from 07:00 to 19:00. Changes apply immediately on this device.</small></fieldset>`;
 }
-const build = 15;
+const build = 16;
 const badge = (key) => `<img class="theme-icon" width="28" height="28" alt="" src="icon-${key}.png">`;
 
 function settings() {
@@ -1113,7 +1128,7 @@ function previewDeck(id) {
   function paint(focus) {
     const card = cards[index];
     const front = card.voice ? "What does " + card.voice + " mean?" : card.front;
-    panel.innerHTML = `<div class="eyebrow">${esc(deck(id).name)} · ${index + 1} / ${cards.length}</div>
+    panel.innerHTML = `<div class="eyebrow">${esc(deckLabel(deck(id)))} · ${index + 1} / ${cards.length}</div>
       <div class="sample" aria-live="polite">
         <div class="text">${card.kind === "Cloze" ? renderCloze(card, answer) : esc(front)}</div>
         ${card.image ? '<img src="' + card.image + '" alt="Card illustration">' : ""}
@@ -1605,6 +1620,7 @@ dialog.oncancel = (e) => {
 };
 document.onclick = (e) => {
   const b = e.target.closest("[data-action]");
+  if (b?.dataset.action === "fold") return toggleSubject(b);
   if (b) guard(() => action(b.dataset.action, b.dataset.id));
 };
 document.onkeydown = (e) => {
@@ -1903,7 +1919,7 @@ function overview(id) {
     review = q.filter((c) => c.schedule.state === 2).length;
 
   modal(
-    d.name,
+    deckLabel(d),
     `<div class="stack">
  <div class="flex between">New <strong>${fresh}</strong></div>
  <div class="flex between">Learning <strong>${q.length - review - fresh}</strong></div>
