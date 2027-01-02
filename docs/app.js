@@ -12,6 +12,12 @@ const $ = (q) => document.querySelector(q),
   main = $("main"),
   dialog = $("dialog");
 const icons = {
+  back: "M15 5l-7 7 7 7",
+  chevron: "M9 5l7 7-7 7",
+  archive: "M3 4h18v5H3zM5 9v11h14V9m-9 4h4",
+  download: "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",
+  sound: "M3 9h4l5-5v16l-5-5H3ZM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14",
+  trash: "M3 6h18M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7",
   gear: "M10 2h4l.6 3 2 .9 2.6-1.3 2.1 3.5-2.3 2v3.8l2.3 2-2.1 3.5-2.6-1.3-2 .9-.6 3h-4l-.6-3-2-.9-2.6 1.3-2.1-3.5 2.3-2v-3.8l-2.3-2 2.1-3.5 2.6 1.3 2-.9ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
   sync: "M3 10a9 9 0 0 1 15-5l3 3m0-6v6h-6M21 14a9 9 0 0 1-15 5l-3-3m0 6v-6h6",
   feather: "M3 21 16 8M6 18V11L14 3A5 5 0 0 1 21 10L18 13H13L15 16L13 18Z",
@@ -243,11 +249,12 @@ function toolbar() {
   const links = anki ? ["Decks", "add", "Browse", "Stats", "sync"] : ["Browse", "Stats"];
   const currentPage = page === "History" ? "Stats" : page;
   $("header").innerHTML =
-    (anki ? "" : btn("Decks", icon("feather") + "Featherdeck", "brand")
+    (anki ? "" : btn("Decks", badge(look) + "Featherdeck", "brand")
       .replace("<button", '<button aria-label="Featherdeck · Decks" title="Back to decks"')) +
     '<nav aria-label="Main">' + links.map((k) => {
       const label = k === "add" ? "Add" : k === "sync" ? "Sync" : k;
-      return btn(k, (anki ? "" : icon(k)) + label, currentPage === k ? "active" : "");
+      const mark = anki ? (k === "Decks" ? badge(look) : "") : icon(k);
+      return btn(k, mark + label, currentPage === k ? "active" : "");
     }).join("") + '</nav><div class="flex">' +
     tool("settings", "Settings", "Settings and backups") + "</div>";
   $("header .active")?.setAttribute("aria-current", "page");
@@ -353,6 +360,7 @@ window.visualViewport?.addEventListener("resize", fitDialog);
 window.visualViewport?.addEventListener("scroll", fitDialog);
 
 function modal(title, html) {
+  delete dialog.dataset.preference;
   $("output").hidden = true;
   dialog.setAttribute("aria-label", title);
   dialog.innerHTML =
@@ -753,7 +761,11 @@ function applyAppearance() {
   clearTimeout(lightTimer);
   const { dark, next } = lighting(mode);
   const root = document.documentElement;
-  root.dataset.look = look;
+  if (root.dataset.look !== look) {
+    root.dataset.look = look;
+    for (const link of document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]'))
+      link.href = "icon-" + look + ".png";
+  }
   root.classList.toggle("dark", dark);
   $("meta[name=theme-color]").content = getComputedStyle(root).getPropertyValue("--tint").trim();
   if (next && !document.hidden)
@@ -763,57 +775,59 @@ function appearance() {
   const choice = ([key, label]) =>
     `<label class="look-choice">
       <input type="radio" name="look" value="${key}" ${look === key ? "checked" : ""}>
-      <span aria-hidden="true" class="swatch swatch-${key}">${icon("feather")}</span>
+      ${badge(key)}
       <span>${label}</span></label>`;
-  return `<fieldset class="appearance"><legend>Appearance</legend>
+  return `<fieldset class="appearance"><legend>Theme</legend>
     <div class="looks">${Object.entries(looks).map(choice).join("")}</div>
-    <div class="modes" role="group" aria-label="Color mode">
+    <h3>Color mode</h3><div class="modes" role="group" aria-label="Color mode">
     ${Object.entries(modes).map(([key, label]) =>
       `<label><input type="radio" name="mode" value="${key}" ${mode === key ? "checked" : ""}>${label}</label>`).join("")}
     </div>
-    <small id="look-note">Auto uses light from 07:00 to 19:00 local time. Changes apply immediately on this device.</small></fieldset>`;
+    <small id="look-note">Auto uses light from 07:00 to 19:00. Changes apply immediately on this device.</small></fieldset>`;
 }
-const build = 14;
+const build = 15;
+const badge = (key) => `<img class="theme-icon" width="28" height="28" alt="" src="icon-${key}.png">`;
+
 function settings() {
-  const num = (key, label, min, max) =>
-    `<label>${label}<input type="number" name="${key}" min="${min}" max="${max}" value="${data[key]}" required></label>`;
-  form(
-    "Settings",
-    appearance() +
+  const row = (key, name, glyph, value = "") =>
+    btn("preference", (glyph ? icon(glyph) : badge(look)) +
+      `<span>${name}</span><small>${value}</small>${icon("chevron")}`, "pref-row plain", key);
+  modal("Settings",
+    '<div class="pref-menu">' +
+      '<div class="pref-group">' +
+        row("appearance", "Appearance", null, looks[look]) +
+        row("study", "Study settings", "Decks") +
+        row("voices", "Read aloud", "sound", installed() ? "Ready" : "") +
+      '</div><div class="pref-group">' +
+        row("sync", "Sync devices", "sync") +
+        row("library", "Backups & data", "archive") +
+        row("offline", "Install & offline", "download") +
+      '</div>' +
       `<div class="flex wrap app-version">
         <small>Build ${build}</small>
         <button id="check-update" type="button" class="plain">Check for updates</button>
-      </div><p id="update-status" role="status"></p>` +
-      btn("sync", icon("sync") + "Sync devices", "full") +
-      btn("voices", "Read aloud · " + (installed() ? "Manage voices" : "Get free voices"), "full") +
-      num("ret", "FSRS target retention (%)", 70, 99) +
-      num("newLimit", "New cards per day", 0, 99999) +
-      num("limit", "Total ratings per day", 0, 99999) +
-      num("remind", "Backup reminder in days (0 disables)", 0, 365) +
-      '<div class="flex wrap">' +
-      (navigator.canShare?.({
-        files: [
-          new File(["{}"], "Featherdeck.json", { type: "application/json" }),
-        ],
-      })
-        ? btn("shareBackup", "Share or save file")
-        : "") +
-      btn("backup", "Download backup") +
-      btn("restore", "Restore file") +
-      btn("recovery", "Recover") +
-      '</div><input id="restore" type="file" accept=".json" hidden><hr>' +
-      "<details><summary>Install and study offline</summary><p>On iPhone, iPad or iPad mini, open Featherdeck in Safari. Tap Share → Add to Home Screen. If offered, select Open as Web App. In other browsers, use Install app if available, or keep using this tab.</p><p>Open the installed app online and wait for Ready offline. Browser tabs, installed apps and other devices may have separate libraries. Use a backup or Sync to move your cards.</p><p>Save a backup in Files before changing devices or clearing browser data. Recover restores the most recent local copy from before a deletion, sync replacement or restore.</p></details>" +
-      (unusedExamples().length
-        ? btn("examples", "Remove unused sample decks", "plain full")
-        : ""),
-    "Save settings",
-    async (v) => {
-      const next = await engine(+v.ret);
-      for (const k of ["ret", "newLimit", "limit", "remind"]) data[k] = +v[k];
-      scheduler = next;
-    },
-  );
+      </div><p id="update-status" role="status"></p>
+    </div>`);
   $("#check-update").onclick = manualUpdate;
+}
+
+// Reuse the existing dialog. A back button returns to the list and the X
+// always returns to the underlying screen, even on a short landscape display.
+function openPreference(key) {
+  const panels = {
+    appearance: appearanceSettings, study: studySettings, voices: voiceDialog,
+    sync: syncDialog, library: librarySettings, offline: offlineSettings,
+  };
+  if (!Object.hasOwn(panels, key)) return;
+  panels[key]();
+  dialog.dataset.preference = key;
+  const title = $("dialog > .between");
+  title.insertAdjacentHTML("afterbegin", tool("settings", "back", "Back to settings", key));
+  title.firstElementChild.focus({ preventScroll: true });
+}
+
+function appearanceSettings() {
+  modal("Appearance", appearance());
   $(".appearance").onchange = (e) => {
     const changingLook = e.target.name === "look";
     if (changingLook) look = e.target.value;
@@ -827,15 +841,63 @@ function settings() {
     try {
       localStorage.setItem(changingLook ? lookKey : modeKey, e.target.value);
     } catch {
-      $("#look-note").textContent = "This browser can only keep this look until you reload.";
+      $("#look-note").textContent = "This browser can only keep this choice until you reload.";
     }
   };
+}
+
+function studySettings() {
+  const num = (key, label, min, max) =>
+    `<label>${label}<input type="number" inputmode="numeric" name="${key}" min="${min}" max="${max}" value="${data[key]}" required></label>`;
+  form("Study settings",
+    '<div class="pref-fields">' +
+      num("newLimit", "New cards per day", 0, 99999) +
+      num("limit", "Total ratings per day", 0, 99999) +
+      num("ret", "Target retention (%)", 70, 99) +
+      num("remind", "Backup reminder (days)", 0, 365) +
+    '</div><p>Set the reminder to 0 to turn it off.</p>',
+    "Save settings",
+    async (v) => {
+      const next = await engine(+v.ret);
+      for (const k of ["ret", "newLimit", "limit", "remind"]) data[k] = +v[k];
+      scheduler = next;
+    },
+  );
+}
+
+function librarySettings() {
+  const share = navigator.canShare?.({
+    files: [new File(["{}"], "Featherdeck.json", { type: "application/json" })],
+  });
+  const examples = unusedExamples();
+  modal("Backups & data",
+    '<div class="pref-data">' +
+      (share ? btn("shareBackup", "Share or save file") : "") +
+      btn("backup", "Download backup") +
+      btn("restore", "Restore file") +
+      btn("recovery", "Recover") +
+    '</div><input id="restore" type="file" accept=".json" hidden>' +
+    '<p>Recover opens the local copy saved before a deletion, restore or sync replacement.</p>' +
+    (examples.length ?
+      '<section class="sample-cleanup"><h3>Sample decks</h3>' +
+      '<p>Only untouched examples can be removed. You’ll confirm the names first.</p>' +
+      btn("examples", icon("trash") + "Remove unused sample decks", "danger full") + '</section>'
+      : ""));
   $("#restore").onchange = (e) =>
     guard(async () => {
       const file = e.target.files[0];
       e.target.value = "";
       if (file) await restore(await file.text());
     });
+}
+
+function offlineSettings() {
+  modal("Install & offline", `<div class="stack">
+    <p>In Safari on iPhone or iPad, tap Share → Add to Home Screen. Choose Open as Web App if offered. On Mac, use Add to Dock in Safari or your browser’s install option.</p>
+    <p>Open Featherdeck online and wait for Ready offline. Use the same icon or browser profile each time.</p>
+    <p>Browser tabs and installed apps can have separate libraries. Use Sync or download a backup before switching devices or clearing site data.</p>
+    <p>To check for updates, return to Settings. Close Settings and return to Decks to apply a download.</p>
+  </div>`);
 }
 function backupFile() {
   return new File(
@@ -1409,8 +1471,12 @@ async function action(a, id) {
       render();
       return;
     }
+    case "preference":
+      return openPreference(id);
     case "settings":
-      return settings();
+      settings();
+      if (id) $("dialog [data-id='" + id + "']")?.focus({ preventScroll: true });
+      return;
     case "new":
       return deckForm("");
     case "rename":
@@ -1681,6 +1747,7 @@ async function checkOffline() {
               "themes.css",
               "aqua.svg",
               "appearance.js",
+              ...Object.keys(looks).map((key) => "icon-" + key + ".png"),
               "cards.svg",
               "prism.svg",
               "grain.svg",

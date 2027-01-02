@@ -55,26 +55,55 @@ async function appearance(page, device, touchMode) {
     if (process.env.SHOTS && device.startsWith("webkit"))
       await page.screenshot({ path: process.env.SHOTS + "/" + device + "-" + name + ".png", scale: "css" });
   };
+  const pref = (id) => hit(`dialog [data-action=preference][data-id="${id}"]`);
+  const checkMenu = async () => {
+    await checkSize(page, device + " compact settings");
+    const menu = page.locator("dialog");
+    assert.equal(await menu.locator(".pref-row").count(), 6);
+    assert.ok(await menu.evaluate(d => d.scrollHeight <= d.clientHeight + 1), device + " settings scroll");
+  };
   const mode = async (value) => {
     await hit("[data-action=settings]");
+    await pref("appearance");
     await hit(`.modes label:has([value="${value}"])`);
     await hit("[data-action=close]");
   };
   await hit("[data-action=settings]");
+  await checkMenu();
+  await pref("appearance");
   assert.ok(await page.locator('[name=mode][value=auto]').isChecked());
   await hit('.modes label:has([value="light"])');
   await hit("[data-action=close]");
   for (const look of ["aqua", "classic", "modern", "anki", "minimal"]) {
     await hit("[data-action=settings]");
+    await pref("appearance");
     await hit(`.look-choice:has([value="${look}"])`);
     assert.equal(await root.getAttribute("data-look"), look);
     await checkSize(page, device + " " + look + " settings");
+    await shot(look + "-appearance");
+    await hit("dialog [data-action=settings]");
+    await checkMenu();
     await shot(look + "-settings");
+    await pref("library");
+    await checkSize(page, device + " " + look + " library");
+    const cleanup = page.locator("[data-action=examples]");
+    await cleanup.waitFor();
+    assert.ok(await cleanup.evaluate(b => {
+      const s = getComputedStyle(b);
+      return s.backgroundColor !== "rgba(0, 0, 0, 0)" && s.backgroundColor !== s.color && +s.opacity === 1;
+    }));
+    await shot(look + "-library");
     await hit("[data-action=close]");
     await page.reload();
     await page.locator(".hero").waitFor();
     assert.equal(await root.getAttribute("data-look"), look);
     await checkSize(page, device + " " + look);
+    const image = "icon-" + look + ".png";
+    for (const rel of ["icon", "apple-touch-icon"])
+      assert.equal(await page.locator(`link[rel="${rel}"]`).getAttribute("href"), image);
+    const logo = page.locator("header .theme-icon");
+    assert.equal(await logo.getAttribute("src"), image);
+    await logo.evaluate(img => img.decode());
     if (look === "aqua") {
       const chrome = await page.evaluate(() => ({
         hero: getComputedStyle(document.querySelector(".hero")).backgroundImage,
@@ -138,6 +167,11 @@ async function appearance(page, device, touchMode) {
     await page.locator("html.dark").waitFor();
     assert.equal(await root.getAttribute("data-look"), look);
     await shot(look + "-dark");
+    await hit("header [data-action=settings]");
+    await pref("library");
+    await checkSize(page, device + " " + look + " dark library");
+    await shot(look + "-library-dark");
+    await hit("[data-action=close]");
     await hit(".hero [data-action=study]");
     await hit("[data-action=show]");
     await checkSize(page, device + " " + look + " dark ratings");
@@ -218,6 +252,9 @@ async function touch(browser, url, name, profile, width, height) {
     await p.getByText("A draft through rotation", { exact: false }).first().waitFor();
     await tap("settings");
     await checkSize(p, name + " narrow settings");
+    await resize(660, 320);
+    await checkSize(p, name + " landscape settings");
+    assert.ok(await p.locator("dialog").evaluate(d => d.scrollHeight <= d.clientHeight + 1));
     await tap("close");
     await resize(width, height);
     await tap("Stats");
@@ -280,6 +317,7 @@ async function desktop(browser, url) {
     assert.equal(await page.inputValue("[name=front]"), "A draft at dusk");
     await page.click("[data-action=close]");
     await page.click("header [data-action=settings]");
+    await page.click('dialog [data-id=appearance]');
     await page.click('.modes label:has([value=dark])');
     await wake(12);
     assert.ok(await page.locator("html.dark").count());

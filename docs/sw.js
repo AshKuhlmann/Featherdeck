@@ -1,4 +1,4 @@
-const version = "featherdeck-v1-14";
+const version = "featherdeck-v1-15";
 const files = [
   "./",
   "index.html",
@@ -23,6 +23,12 @@ const files = [
   "512.png",
   "app.webmanifest",
   "appearance.js",
+  "icon-minimal.png",
+  "icon-aqua.png",
+  "icon-classic.png",
+  "icon-modern.png",
+  "icon-anki.png",
+
   "cards.svg",
   "prism.svg",
 ];

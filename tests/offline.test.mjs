@@ -76,6 +76,8 @@ test("offline installation includes each local dependency, including nested impo
       for (const match of source.matchAll(pattern)) paths.add(match[1]);
     }
   }
+  const { looks } = await import("../docs/appearance.js");
+  for (const look of Object.keys(looks)) paths.add("icon-" + look + ".png");
   paths.delete("sw.js");
   for (const path of paths) assert.ok(cache.has(scope + path), path || "root");
 });

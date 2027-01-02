@@ -17,7 +17,7 @@ module.exports = async function speech(url) {
       await p.goto(url);
       const click = (name) => p.locator("[data-action=" + name + "]").first().click();
       await click("settings");
-      await click("voices");
+      await p.click("dialog [data-id=voices]");
       await p.exposeFunction("logVoice", (s) => console.log(engine.name(), s));
       await p.evaluate(() => {
         const status = document.querySelector("#voiceInfo");

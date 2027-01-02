@@ -233,6 +233,7 @@ async function run(engine, url) {
     await b.click("pull");
     await b.p.waitForSelector("dialog", { state: "hidden" });
     await b.click("settings");
+    await b.p.click("dialog [data-id=library]");
     await b.click("recovery");
     await b.p.waitForSelector("dialog", { state: "hidden" });
     await b.click("Browse");

@@ -1,12 +1,11 @@
 .app-version { justify-content: space-between; gap: 2px; }
 .app-version button.plain { color: var(--green); padding-inline: 0; }
-/* The swatches are native radio labels. No thumbnails or font files. */
+/* Each theme is a native radio label with its app icon. */
 .appearance {
   min-width: 0;
-  padding: 0 0 16px;
+  padding: 0;
   margin: 0;
   border: 0;
-  border-bottom: 1px solid var(--line);
 }
 .appearance legend {
   padding: 0;
@@ -16,7 +15,7 @@
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
-  margin: 10px 0 6px;
+  margin: 10px 0 20px;
 }
 .look-choice {
   position: relative;
@@ -24,7 +23,7 @@
   text-align: center;
   font-size: 12px;
   gap: 5px;
-  padding: 3px 3px 6px;
+  padding: 9px 3px 6px;
   margin: 0;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -48,31 +47,6 @@
   appearance: auto;
   accent-color: var(--green);
 }
-.swatch {
-  display: grid;
-  place-items: center;
-  height: 47px;
-  border-radius: 6px;
-  color: #185843;
-}
-.swatch svg {
-  width: 21px;
-  height: 21px;
-}
-.swatch-aqua {
-  color: #134e89;
-  background: linear-gradient(#f4f5f6, #c5cbd1) top / 100% 12px no-repeat,
-    linear-gradient(90deg, #f5faff, transparent), url(aqua.svg) center / cover;
-  box-shadow: inset 0 0 0 1px #50688840;
-}
-.look-choice .swatch-aqua svg { stroke-width: 1.8; }
-.swatch-classic {
-  color: #764120;
-  background: linear-gradient(90deg, transparent 15%, #dd998e 15% 16%, transparent 16%),
-    linear-gradient(#9a603f, #542813) top / 100% 13px no-repeat,
-    repeating-linear-gradient(#fff5d7 0 9px, #c6d3ce 9px 10px);
-}
-
 /* Aqua — a silver toolbar, Aqua controls and a quiet reading surface. */
 :root[data-look="aqua"] {
   --tint: #dedfe2;
@@ -853,13 +827,6 @@ main > .hero + .between { margin-bottom: 12px; }
 }
 .modes label:has(:focus-visible) { outline: 2px solid var(--green); }
 #look-note { display: block; font-weight: 400; font-size: 13px; }
-:root .app-version + p:empty + button { margin-top: 3px; }
-:root .swatch-minimal { background: #e4ede0; }
-.swatch-modern { color: #454cc3; background: linear-gradient(125deg, #e0f3ff, #c6bcff); }
-.swatch-anki {
-  color: #1e408a;
-  background: linear-gradient(90deg, #3a6cca 33%, #c85647 33% 66%, #4e985c 66%) center bottom / 80% 4px no-repeat, #edf0f5;
-}
 @media (max-width: 650px) {
   :root #filter + button { padding-inline: 10px; }
   :root #filter { padding-inline: 9px; }
@@ -903,8 +870,6 @@ main > .hero + .between { margin-bottom: 12px; }
 @media (max-width: 430px) {
   :root .looks { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
   :root .look-choice { font-size: 13px; padding: 3px; gap: 2px; }
-  :root .swatch { height: 35px; }
-  :root .swatch-classic svg { margin-top: 10px; height: 19px; }
   :root .app-version button { font-size: 13px; }
 }
 @media (max-width: 385px) {
@@ -929,4 +894,127 @@ main > .hero + .between { margin-bottom: 12px; }
   :root .metrics { gap: 12px 8px; }
   :root .metrics strong { font-size: 25px; }
   :root .forecast { font-size: 10px; }
+}
+
+/* Compact Settings index with one task per detail screen. */
+.theme-icon {
+  border-radius: 24%;
+  box-shadow: 0 1px 2px #10243426, 0 0 0 1px #0001;
+  flex: none;
+  object-fit: contain;
+}
+header .theme-icon { width: 27px; height: 27px; }
+:root[data-look] header .brand { gap: 8px; }
+:root[data-look="anki"] header .theme-icon { width: 23px; height: 23px; }
+.appearance h3 { font-size: 16px; font-weight: 600; }
+.appearance .theme-icon { width: 42px; height: 42px; justify-self: center; }
+.appearance .modes { margin-top: 9px; }
+.appearance .look-choice input { background: var(--paper); }
+dialog[aria-label="Settings"], dialog[data-preference] {
+  width: min(466px, 94%);
+  scrollbar-gutter: auto;
+}
+dialog[data-preference="appearance"] { width: min(500px, 94%); }
+dialog[aria-label="Settings"] > .between,
+dialog[data-preference] > .between { gap: 4px; }
+dialog[data-preference] > .between h2 {
+  flex: 1;
+  text-align: center;
+  font-size: 20px;
+}
+dialog[data-preference] > .between [data-action=settings] svg { width: 23px; height: 23px; }
+.pref-menu {
+  display: grid;
+  gap: 13px;
+}
+.pref-group {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--paper);
+  overflow: hidden;
+}
+:root .pref-menu button.pref-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto 15px;
+  justify-items: start;
+  text-align: left;
+  color: var(--ink);
+  border-radius: 0;
+  font-size: 15px;
+  gap: 11px;
+  min-height: 56px;
+  padding: 8px 13px;
+  text-shadow: none;
+}
+:root .pref-menu button.pref-row + button { border-top: 1px solid var(--line); }
+:root .pref-menu button.pref-row:focus-visible { outline-offset: -3px; }
+.pref-row svg { width: 21px; height: 21px; color: var(--green); justify-self: center; }
+.pref-row svg:last-child { width: 15px; height: 15px; color: var(--dim); }
+.pref-row small { font-size: 13px; font-weight: 400; }
+.pref-row:hover, .pref-row:active { background: var(--hover); }
+:root .pref-menu #check-update { padding: 7px 6px; }
+.pref-menu .app-version { padding-left: 5px; }
+#update-status:empty { display: none; }
+:root[data-look="modern"] .pref-group { border-color: var(--shine); box-shadow: 2px 4px 8px var(--depth); }
+:root[data-look="aqua"] .pref-group, :root[data-look="classic"] .pref-group { border-color: var(--edge); border-radius: 9px; }
+:root[data-look="anki"] .pref-group { border-radius: 5px; }
+.pref-fields label {
+  margin: 0;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr 100px;
+  gap: 10px;
+  padding-block: 3px;
+}
+.pref-fields label + label { border-top: 1px solid var(--line); }
+.pref-fields input { text-align: end; padding: 6px; }
+.pref-fields + p { margin: 6px 0; font-size: 13px; }
+.pref-data { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.pref-data button:nth-child(odd):last-child { grid-column: 1 / -1; }
+.pref-data + input + p { font-size: 13px; margin: 12px 0; }
+.sample-cleanup { border-top: 1px solid var(--line); padding-top: 15px; margin-top: 18px; }
+.sample-cleanup p { margin-top: 4px; }
+:root .sample-cleanup button[data-action=examples] {
+  margin-top: 12px;
+  min-height: 48px;
+  color: #93261f;
+  border: 1px solid #dc9e97;
+  background: #fff0ec;
+  box-shadow: none;
+  text-shadow: none;
+  padding-inline: 9px;
+}
+:root.dark .sample-cleanup button[data-action=examples] {
+  color: #ffd1ca;
+  background: #482626;
+  border-color: #b17570;
+}
+:root .sample-cleanup button[data-action=examples]:is(:hover,:active) { border-color: currentColor; }
+@media (max-width: 650px) {
+  :root[data-look="anki"] header .theme-icon { display: none; }
+  :root[data-look] header .brand { gap: 5px; }
+  header .theme-icon { width: 24px; height: 24px; }
+}
+@media (max-width: 430px), (max-height: 620px) {
+  .pref-menu { gap: 9px; }
+  :root .pref-menu button.pref-row { min-height: 50px; padding: 7px 9px; gap: 7px; font-size: 14px; }
+  .pref-data { gap: 7px; }
+  .pref-data button { padding: 8px; }
+  .pref-fields label { grid-template-columns: 1fr 82px; gap: 6px; }
+  :root dialog[data-preference] > .between h2 { font-size: 17px; }
+  .appearance .theme-icon { width: 36px; height: 36px; }
+  :root .appearance .look-choice { padding: 7px 2px 4px; }
+}
+@media (max-width: 385px) {
+  :root[data-look] header .brand { gap: 3px; }
+  header .theme-icon { width: 19px; height: 19px; }
+  .pref-row small { font-size: 12px; }
+  :root .pref-menu button.pref-row { font-size: 13px; padding-inline: 6px; gap: 5px; }
+  :root .sample-cleanup button[data-action=examples] { font-size: 13px; }
+}
+@media (max-height: 490px) and (min-width: 530px) {
+  :root dialog[aria-label="Settings"] { width: min(685px, 94%); }
+  .pref-menu { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .pref-menu .app-version, #update-status { grid-column: 1 / -1; }
 }

@@ -194,6 +194,7 @@ async function run(engine, url) {
       "bad input, duplicate skip, 1500 rows, storage rollback and retry passed",
     );
     await click("settings");
+    await p.click("dialog [data-id=library]");
     await p.setInputFiles("#restore", {
       name: "bad.json",
       mimeType: "application/json",
@@ -219,6 +220,7 @@ async function run(engine, url) {
       await click("close");
     }
     await click("settings");
+    await p.click("dialog [data-id=library]");
     await click("examples");
     await p.waitForSelector("dialog", { state: "hidden" });
     const remaining = await p.innerText("main");
@@ -252,6 +254,7 @@ async function run(engine, url) {
     await other.waitForSelector("body>footer:has-text('Ready offline')");
     // Appearance is local to the browser. A real settings write makes p stale.
     await other.locator("[data-action=settings]").first().click();
+    await other.click("dialog [data-id=study]");
     await other.fill("[name=newLimit]", "23");
     await other.click("form .primary");
     await other.locator("dialog").waitFor({ state: "hidden" });
@@ -270,6 +273,7 @@ async function run(engine, url) {
     await other.close();
     await p.reload();
     await click("settings");
+    await p.click("dialog [data-id=library]");
     await p.setInputFiles("#restore", {
       name: "backup.json",
       mimeType: "application/json",
@@ -297,6 +301,7 @@ async function run(engine, url) {
       return event;
     });
     await click("settings");
+    await p.click("dialog [data-id=library]");
     await p.setInputFiles("#restore", {
       name: "history.json",
       mimeType: "application/json",
