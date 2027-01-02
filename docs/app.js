@@ -241,7 +241,7 @@ const tile = (i) => `<span class="tile t${i}">${icon(shapes[i])}</span>`;
 function render() {
   stopSpeech();
   document.documentElement.classList.toggle("dark", data.dark);
-  if (document.documentElement.dataset.look === "minimal") applyLook("minimal");
+  applyLook(document.documentElement.dataset.look);
   $("header").innerHTML =
     btn("Decks", icon("feather") + "Featherdeck", "brand") +
     "<nav>" +
@@ -734,8 +734,9 @@ const lookKey = "featherdeck-appearance";
 function applyLook(value) {
   const look = Object.hasOwn(looks, value) ? value : "default";
   document.documentElement.dataset.look = look;
+  const dark = document.documentElement.classList.contains("dark");
   $("meta[name=theme-color]").content = {
-    default: "#185d49", minimal: document.documentElement.classList.contains("dark") ? "#353c48" : "#dedfe2", classic: "#724125",
+    default: "#185d49", minimal: dark ? "#353c48" : "#dedfe2", classic: dark ? "#492618" : "#774025",
   }[look];
 }
 function appearance() {
@@ -749,12 +750,17 @@ function appearance() {
     ).join("")}</div>
     <small id="look-note">Applies immediately on this device.</small></fieldset>`;
 }
+const build = 13;
 function settings() {
   const num = (key, label, min, max) =>
     `<label>${label}<input type="number" name="${key}" min="${min}" max="${max}" value="${data[key]}" required></label>`;
   form(
     "Settings",
     appearance() +
+      `<div class="flex wrap app-version">
+        <small>Build ${build}</small>
+        <button id="check-update" type="button" class="plain">Check for updates</button>
+      </div><p id="update-status" role="status"></p>` +
       btn("voices", "Read aloud · " + (installed() ? "Manage voices" : "Get free voices"), "full") +
       num("ret", "FSRS target retention (%)", 70, 99) +
       num("newLimit", "New cards per day", 0, 99999) +
@@ -783,6 +789,7 @@ function settings() {
       scheduler = next;
     },
   );
+  $("#check-update").onclick = manualUpdate;
   $(".appearance").onchange = (e) => {
     applyLook(e.target.value);
     try {
@@ -1558,6 +1565,37 @@ function checkForUpdate(force = false) {
   lastCheck = Date.now();
   registration.update().catch(() => { lastCheck = 0; });
 }
+// Keep this separate from the library write guard so a slow network check
+// never traps the user in Settings. Only update the dialog that requested it.
+async function manualUpdate(event) {
+  const button = event.currentTarget, status = $("#update-status");
+  const done = (text) => {
+    status.textContent = text;
+    button.disabled = false;
+  };
+  const readyMessage = "Update ready. Close Settings and return to Decks to apply it.";
+  if (registration?.waiting || reloadDue) return done(readyMessage);
+  if (!navigator.onLine) return done("Offline. Reconnect to check for updates.");
+  if (!registration?.active) return done("Reopen Featherdeck online to check for updates.");
+  button.disabled = true;
+  status.textContent = "Checking for updates…";
+  try {
+    if (!registration.installing) await registration.update();
+    const worker = registration.installing;
+    if (registration.waiting || reloadDue) return done(readyMessage);
+    if (!worker) return done("No newer build found.");
+    status.textContent = "Downloading update…";
+    const report = () => {
+      if (worker.state === "installing") return;
+      worker.removeEventListener("statechange", report);
+      done(worker.state === "redundant" ? "Download failed. Try again online." : readyMessage);
+    };
+    worker.addEventListener("statechange", report);
+    report();
+  } catch {
+    done("Couldn’t check for updates. Try again online.");
+  }
+}
 function showStatus() {
   const offline = ready
     ? "Saved on device · Ready offline"
@@ -1585,8 +1623,12 @@ async function checkOffline() {
   }
   registration.addEventListener("updatefound", watch);
   watch();
+  // A second tab can activate a new worker while this one holds a draft.
+  let controlled = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (!updating) return;
+    const firstInstall = !controlled && !updating;
+    controlled = true;
+    if (firstInstall) return;
     reloadDue = true;
     tryUpdate();
   });
@@ -1610,6 +1652,8 @@ async function checkOffline() {
               "style.css",
               "themes.css",
               "aqua.svg",
+              "grain.svg",
+              "pen.svg",
               "fsrs.js",
               "merge.js",
               "remote.js",

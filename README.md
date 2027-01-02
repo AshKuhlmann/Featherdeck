@@ -21,7 +21,7 @@ Use Featherdeck in a current browser with JavaScript and IndexedDB enabled. The 
 
 **Moving between devices** — Cards stay on the device where you created them. For a one-time move, download a backup and restore it on the other device. For ongoing updates, [connect each device](#sync-across-devices) once. Installing the app alone does not connect a device.
 
-**Updates** — Open Featherdeck online. A new release downloads in the background. Return to **Decks** to let the app reload after your dialog, study session or sync has finished. If you have an earlier version, tap **Update available** once or close all Featherdeck windows and reopen. Keep your site data.
+**Updates** — Open Featherdeck online. A new release downloads in the background. Return to **Decks** to let the app reload after your dialog, study session or sync has finished. From build 13, **Settings → Check for updates** shows the installed build and checks for a newer one. Close Settings and return to Decks to apply it. On older versions, tap **Update available** if shown or close all Featherdeck windows and reopen the Home Screen app online. Keep your site data.
 
 The bundled [ts-fsrs 6.0.1](https://www.npmjs.com/package/ts-fsrs/v/6.0.1) scheduler uses FSRS-7 with 1 and 10 minute learning steps and a 10 minute relearning step. Settings apply to future ratings. Daily new and total rating caps are shared across decks and reset at local midnight. A deck shows its availability if studied next. The overall queue applies the shared caps once.
 
@@ -51,7 +51,7 @@ Choose a look in **Settings → Appearance**. The change applies immediately and
 
 - **Default** keeps the illustrated hills and colorful deck icons.
 - **Minimal** pairs a silver desktop toolbar with Aqua buttons, folder icons and alternating list rows. Its small vector wallpaper stays on the home screen. Study cards have a solid reading surface.
-- **Classic** pairs a stitched leather toolbar with ruled index cards and glossy buttons.
+- **Classic** pairs a stitched leather toolbar with a spiral notebook, a fountain pen and glossy iOS 6-style controls. The pen stays off your study cards.
 
 All three work offline. A phone, tablet and Mac can use different looks while sharing the same decks.
 

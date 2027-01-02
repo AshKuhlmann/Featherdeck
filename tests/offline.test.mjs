@@ -6,6 +6,11 @@ import { runInNewContext } from "node:vm";
 const scope = "https://example.test/Featherdeck/";
 const read = (name) => readFileSync(new URL("../docs/" + name, import.meta.url), "utf8");
 
+test("Settings identifies the installed build even when a newer cache is waiting", () => {
+  const build = read("app.js").match(/const build = (\d+);/)[1];
+  assert.ok(read("sw.js").includes('"featherdeck-v1-' + build + '"'));
+});
+
 function worker() {
   const handlers = {}, stores = new Map();
   let claimed = false, skipped = false;

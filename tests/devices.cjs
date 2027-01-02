@@ -56,6 +56,8 @@ async function appearance(page, device, touchMode) {
     await hit(`.look-choice:has([value="${look}"])`);
     assert.equal(await root.getAttribute("data-look"), look);
     await checkSize(page, device + " " + look + " settings");
+    if (look === "classic" && process.env.SHOTS)
+      await page.screenshot({ path: process.env.SHOTS + "/" + device + "-classic-settings.png" });
     await hit("[data-action=close]");
     await page.reload();
     await page.locator(".hero").waitFor();
@@ -79,6 +81,24 @@ async function appearance(page, device, touchMode) {
         await art.decode();
       });
     }
+    if (look === "classic") {
+      const notebook = await page.evaluate(async () => {
+        for (const file of ["grain.svg", "pen.svg"]) {
+          const image = new Image();
+          image.src = file;
+          await image.decode();
+        }
+        return {
+          pen: getComputedStyle(document.querySelector(".hero"), "::after").backgroundImage,
+          toolbar: getComputedStyle(document.querySelector("header")).backgroundImage,
+          offset: Math.abs(document.querySelector(".brand").getBoundingClientRect().top -
+            document.querySelector("header > .flex").getBoundingClientRect().top),
+        };
+      });
+      assert.match(notebook.pen, /pen\.svg/);
+      assert.match(notebook.toolbar, /grain\.svg/);
+      assert.ok(notebook.offset < 6, device + " wrapped toolbar");
+    }
     if (process.env.SHOTS)
       await page.screenshot({ path: process.env.SHOTS + "/" + device + "-" + look + ".png" });
     await hit("nav [data-action=Stats]");
@@ -91,8 +111,8 @@ async function appearance(page, device, touchMode) {
     await hit("[data-action=theme]");
     await page.locator("html.dark").waitFor();
     assert.equal(await root.getAttribute("data-look"), look);
-    if (process.env.SHOTS && look === "minimal")
-      await page.screenshot({ path: process.env.SHOTS + "/" + device + "-minimal-dark.png" });
+    if (process.env.SHOTS && look !== "default")
+      await page.screenshot({ path: process.env.SHOTS + "/" + device + "-" + look + "-dark.png" });
     await hit(".hero [data-action=study]");
     await hit("[data-action=show]");
     await checkSize(page, device + " " + look + " dark ratings");
@@ -100,9 +120,9 @@ async function appearance(page, device, touchMode) {
       assert.equal(await page.locator(".study").evaluate((el) =>
         getComputedStyle(el).backgroundImage), "none");
       assert.equal(await page.locator('meta[name="theme-color"]').getAttribute("content"), "#353c48");
-      if (process.env.SHOTS)
-        await page.screenshot({ path: process.env.SHOTS + "/" + device + "-minimal-review.png" });
     }
+    if (process.env.SHOTS && look !== "default")
+      await page.screenshot({ path: process.env.SHOTS + "/" + device + "-" + look + "-review.png" });
     await hit("[data-action=Decks]");
     await hit("[data-action=theme]");
     await page.locator("html:not(.dark)").waitFor();

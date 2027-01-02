@@ -63,7 +63,7 @@ On Linux CI, use `npx playwright install --with-deps chromium webkit firefox`. T
 
 ## Appearance and idle work
 
-Keep new looks scoped to the root `data-look` attribute in `docs/themes.css`. Only the chosen look name goes into `featherdeck-appearance` in local storage. The picker applies changes without rewriting the library. Minimal uses one local SVG for its swatch and banner. Avoid animation loops and remote fonts. The device suite checks all looks, persistence and dark-mode study. To capture sample screens locally, create an empty directory and run `SHOTS=/path/to/directory DEVICES_ONLY=1 node tests/mobile.cjs`.
+Keep new looks scoped to the root `data-look` attribute in `docs/themes.css`. Only the chosen look name goes into `featherdeck-appearance` in local storage. The picker applies changes without rewriting the library. Minimal uses one local SVG for its swatch and banner. Classic uses a small tiled leather texture and a static pen illustration. Avoid animation loops and remote fonts. The device suite checks all looks, persistence and dark-mode study. To capture sample screens locally, create an empty directory and run `SHOTS=/path/to/directory DEVICES_ONLY=1 node tests/mobile.cjs`.
 
 The scheduler sets a single timeout for the next calendar boundary, due time or backup reminder on idle study and deck screens. Hidden pages defer rendering. Sync polling checks file metadata before cloning the library.
 
@@ -89,7 +89,7 @@ The dedicated worker loads the [MIT-licensed reference implementation](https://g
 
 ## Releasing an offline update
 
-1. Add new runtime dependencies to the install list in `docs/sw.js` and the readiness check in `docs/app.js`. Bump the cache version each time a cached asset changes.
+1. Add new runtime dependencies to the install list in `docs/sw.js` and the readiness check in `docs/app.js`. Increment the cache version and matching build number in `docs/app.js` each time a cached asset changes. The displayed number must refer to the loaded code even during an update.
 2. Run the fast and browser suites. For a new upgrade baseline, update the fixture commit and old cache name together in `tests/mobile.cjs` and `tests/offline.test.mjs`.
 3. Check a populated older installation, activate the update, and reopen offline. Confirm earlier reviews and images survived. Verify a fresh installation separately.
 4. GitHub Pages serves `main` from `/docs`. Publishing a change to that branch can update the live app. Keep test-only assets outside `docs/`.

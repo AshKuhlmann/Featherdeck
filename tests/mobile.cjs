@@ -343,6 +343,22 @@ async function run(engine, url) {
       assert.match(await p.innerText("main"), /Demo/);
       await click("Stats");
       assert.match(await p.innerText("main"), /51 reviews/);
+      await click("settings");
+      assert.match(await p.innerText(".app-version"), /Build \d+/);
+      await context.setOffline(true);
+      await p.click("#check-update");
+      await p.getByText(/Offline. Reconnect to check/).waitFor();
+      await context.setOffline(false);
+      await p.click("#check-update");
+      await p.getByText("No newer build found.").waitFor();
+      upgrade = false;
+      await p.click("#check-update");
+      await p.getByText(/Update ready. Close Settings/).waitFor();
+      await click("close");
+      await Promise.all([p.waitForEvent("load"), click("Decks")]);
+      await p.waitForSelector(".hero");
+      assert.match(await p.innerText("main"), /Draft during upgrade/);
+      console.log(engine.name(), "manual offline, current and waiting update checks passed");
       console.log(engine.name(), "pack deduplication, draft-protected automatic update and statistics passed");
     }
     assert.deepEqual(errors, []);
