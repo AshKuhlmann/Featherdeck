@@ -156,7 +156,7 @@
 }
 [data-look="minimal"] nav button { flex: 1 1 auto; }
 [data-look="minimal"] nav button.active {
-  background: linear-gradient(#6c7785, #8b98a7);
+  background: linear-gradient(#566270, #6c7785);
   border-color: #596573;
   color: white;
   box-shadow: inset 0 2px 4px #10233863;
@@ -170,11 +170,11 @@
 [data-look="minimal"] .hero {
   padding: 24px 28px;
   background: linear-gradient(90deg, var(--hero) 24%, transparent 74%),
-    url(aqua.svg) right center / auto 100% no-repeat, var(--hero);
+    url(aqua.svg) center / 100% 100% no-repeat, var(--hero);
   box-shadow: inset 0 1px var(--shine), 0 1px 3px #163a6021;
 }
 .dark[data-look="minimal"] .hero {
-  background-image: linear-gradient(90deg, var(--hero) 24%, #11213e55 95%), url(aqua.svg);
+  background-image: linear-gradient(90deg, var(--hero) 24%, #11213eb8 52%, #11213e55 95%), url(aqua.svg);
 }
 [data-look="minimal"] .eyebrow {
   margin-bottom: 5px;
@@ -272,7 +272,6 @@
 @media (max-width: 650px) {
   [data-look="minimal"] .hero {
     padding: 19px;
-    background-size: 100% 100%, 100% 100%, auto;
   }
   [data-look="minimal"] .hero p { max-width: 75%; color: var(--ink); }
   [data-look="minimal"] .hero .eyebrow { color: var(--ink); }

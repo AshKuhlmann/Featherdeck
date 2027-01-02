@@ -91,6 +91,8 @@ async function appearance(page, device, touchMode) {
     await hit("[data-action=theme]");
     await page.locator("html.dark").waitFor();
     assert.equal(await root.getAttribute("data-look"), look);
+    if (process.env.SHOTS && look === "minimal")
+      await page.screenshot({ path: process.env.SHOTS + "/" + device + "-minimal-dark.png" });
     await hit(".hero [data-action=study]");
     await hit("[data-action=show]");
     await checkSize(page, device + " " + look + " dark ratings");
@@ -98,6 +100,8 @@ async function appearance(page, device, touchMode) {
       assert.equal(await page.locator(".study").evaluate((el) =>
         getComputedStyle(el).backgroundImage), "none");
       assert.equal(await page.locator('meta[name="theme-color"]').getAttribute("content"), "#353c48");
+      if (process.env.SHOTS)
+        await page.screenshot({ path: process.env.SHOTS + "/" + device + "-minimal-review.png" });
     }
     await hit("[data-action=Decks]");
     await hit("[data-action=theme]");
