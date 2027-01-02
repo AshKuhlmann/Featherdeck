@@ -121,6 +121,8 @@ async function appearance(page, device, touchMode) {
     }
     await hit("header [data-action=Browse]");
     await checkSize(page, device + " " + look + " browse");
+    const importHeight = await page.locator("#filter + button").evaluate(el => el.offsetHeight);
+    assert.ok(importHeight <= 48, device + " " + look + " import label wrapped");
     await shot(look + "-browse");
     await hit("nav [data-action=Stats]");
     await page.selectOption("#period", "90");

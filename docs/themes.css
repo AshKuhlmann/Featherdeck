@@ -804,7 +804,8 @@ main > .hero + .between { margin-bottom: 12px; }
 :root .row .stack { gap: 5px; }
 :root .log-list:empty { display: none; }
 :root .stats-filters { grid-template-columns: minmax(0, 1fr) minmax(105px,auto); }
-:root .stats-filters select { text-overflow: ellipsis; }
+:root .stats-filters select, #filter { text-overflow: ellipsis; }
+#filter + button { white-space: nowrap; flex: none; }
 :root .study h2, :root .between > h2 { min-width: 0; }
 :root .study-counts { font-variant-numeric: tabular-nums; }
 :is([data-look="minimal"],[data-look="modern"]) .hero { padding: 27px 32px; }
@@ -860,8 +861,8 @@ main > .hero + .between { margin-bottom: 12px; }
   background: linear-gradient(90deg, #3a6cca 33%, #c85647 33% 66%, #4e985c 66%) center bottom / 80% 4px no-repeat, #edf0f5;
 }
 @media (max-width: 650px) {
-  :root #filter + button { white-space: nowrap; padding-inline: 10px; }
-  :root #filter { text-overflow: ellipsis; padding-inline: 9px; }
+  :root #filter + button { padding-inline: 10px; }
+  :root #filter { padding-inline: 9px; }
   :root header { gap: 6px; padding-inline: 3%; }
   :root header nav button { padding-inline: 8px; }
   :root header nav svg { display: none; }
