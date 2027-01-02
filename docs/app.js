@@ -6,7 +6,7 @@ import { installed, speak, stopSpeech, removeSpeech } from "./speech.js";
 import { statistics } from "./stats.js";
 import { activity, plan } from "./study.js";
 import { notes, fingerprint } from "./import.js";
-import { additions, deckGroups, deckLabel, unpack } from "./pack.js";
+import { additions, deckGroups, deckLabel, deckPath, unpack } from "./pack.js";
 import { exchange, forgetSources, readToken, rememberToken } from "./remote.js";
 const $ = (q) => document.querySelector(q),
   main = $("main"),
@@ -423,18 +423,18 @@ function options(id) {
   );
 }
 function deckForm(id) {
+  const original = deck(id);
+  const path = original ? deckPath(original).filter(Boolean).join("::") : "";
   form(
     id ? "Rename deck" : "New deck",
-    `<label>Deck name<input autofocus name="name" required maxlength="90" value="${esc(deck(id)?.name || "")}" placeholder="e.g. Spanish vocabulary"></label><small>Use Subject::Section to group decks, e.g. Korean::Chapter 2.</small>`,
+    `<label>Deck name<input autofocus name="name" required maxlength="90" value="${esc(path)}" placeholder="e.g. Spanish vocabulary"></label><small>Use Subject::Section to group decks, e.g. Korean::Chapter 2.</small>`,
     id ? "Save" : "Create deck",
     (v) => {
       const name = v.name.trim();
-      if (
-        !name ||
-        data.decks.some(
-          (d) => d.id !== id && d.name.toLowerCase() === name.toLowerCase(),
-        )
-      )
+      if (original && name === path) return;
+      const label = deckLabel({ id, name }).toLowerCase();
+      if (!name || data.decks.some(d => d.id !== id &&
+          (d.name.toLowerCase() === name.toLowerCase() || deckLabel(d).toLowerCase() === label)))
         throw Error("Choose a unique deck name.");
       if (id) deck(id).name = name;
       else {

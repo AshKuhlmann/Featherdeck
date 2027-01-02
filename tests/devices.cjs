@@ -406,6 +406,17 @@ async function sections(browser, url) {
         await p.mouse.up();
       }
       await shot(look);
+      if (look === "classic") {
+        await p.click("[data-action=options][data-id=korean-01]");
+        await p.click("dialog [data-action=rename]");
+        assert.equal(await p.inputValue("[name=name]"), "Korean::Chapter 1");
+        await p.click("dialog [data-action=close]");
+        await p.click("[data-action=new]");
+        await p.fill("[name=name]", "Korean::Chapter 1");
+        await p.click("form .primary");
+        await p.waitForSelector("#formError:has-text('unique')");
+        await p.click("dialog [data-action=close]");
+      }
       await p.setViewportSize({ width: 320, height: 600 });
       await checkSize(p, "grouped " + look);
       await shot(look + "-phone");
