@@ -19,8 +19,6 @@ const icons = {
   Browse: "M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6",
   Stats: "M3 3v18h18M8 16v-5m5 5V5m5 11V8",
   History: "M3 10a9 9 0 1 1 1 7M3 4v6h6M12 7v6l4 2",
-  moon: "M21 15A10 10 0 0 1 9 3 10 10 0 1 0 21 15Z",
-  sun: "M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2",
   Settings:
     "M3 7h4m5 0h9M3 17h10m5 0h3M12 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0",
   plus: "M5 12h14M12 5v14",
@@ -283,10 +281,10 @@ function nextReview({ next, limited, now }) {
   );
 }
 function home() {
-  const { decks, queue, upcoming } = plan(data),
+  const { decks, queue, upcoming, stages, today } = plan(data),
     q = queue(),
     n = q.filter((c) => !c.schedule.reps).length;
-  if (look === "anki") return ankiHome(decks, q, upcoming);
+  if (look === "anki") return ankiHome(stages(), q, upcoming, today);
   main.innerHTML = `<section class="hero"><div class="eyebrow">${new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</div>
  <h1>${q.length ? total(q.length) + " due" : data.cards.length ? "All caught up" : "Ready to learn?"}</h1>
  <p>${q.length ? n + " new &nbsp; · &nbsp; " + (q.length - n) + " to review" : data.cards.length ? esc(nextReview(upcoming())) : "Create your first cards to get started."}</p>
@@ -322,22 +320,18 @@ function home() {
    .join("")}</section>`;
 }
 // A compact deck browser using the same scheduler, limits and actions as other looks.
-function ankiHome(decks, q, upcoming) {
+function ankiHome(columns, q, upcoming, today) {
   const rows = data.decks.map((d) => {
-    const { available, fresh, reviews, learning } = decks.get(d.id);
-    const due = Math.min(available, reviews);
-    const learn = Math.min(due, learning);
-    const cells = [Math.min(fresh, available - due), learn, due - learn];
+    const cells = columns.get(d.id);
     return '<tr><th scope="row">' + btn("overview", esc(d.name), "open", d.id) + "</th>" +
       cells.map((v) => '<td class="' + (v ? "" : "zero") + '">' + v + "</td>").join("") +
       "<td>" + tool("options", "gear", "Deck options", d.id) + "</td></tr>";
   }).join("");
-  const { today } = activity(data.logs);
   main.innerHTML = `<table class="deck-list" aria-label="Decks">
     <thead><tr><th scope="col">Deck</th><th scope="col">New</th><th scope="col">Learn</th>
     <th scope="col">Due</th><th scope="col" aria-label="Options"></th></tr></thead>
     <tbody>${rows}</tbody></table>
-    <section class="hero"><p>Studied ${total(today)} today.</p>
+    <section class="hero"><p>${reviews(today)} today.</p>
     ${q.length ? btn("study", "Study Now", "primary") : data.cards.length ? esc(nextReview(upcoming())) : "Add cards to start studying."}</section>
     <div class="anki-tools flex wrap">${btn("new", "Create Deck")}${btn("import", "Import File")}</div>
     ${data.remind && Date.now() - data.backup >= 86400000 * data.remind ? btn("backup", "Time for a backup · Download now", "full") : ""}`;
@@ -1041,7 +1035,7 @@ function quickStart() {
     ${btn("sync", "Open Sync", "full")}
     <h3>Study at your pace</h3>
     <p>Open a deck and choose Study now. Recall the answer before revealing it. Use Again for a miss, Hard for a difficult success, Good for normal recall or Easy for instant recall.</p>
-    <p>Stats shows your streak and upcoming reviews. Settings has daily limits, themes and optional voices.</p>
+    <p>Tap Featherdeck or Decks to return home. Stats shows your streak, upcoming reviews and History. Settings has themes, daily limits and optional voices.</p>
     <div class="flex wrap">${btn("Stats", "View stats")}${btn("settings", "Settings")}</div>
   </div>`);
 }

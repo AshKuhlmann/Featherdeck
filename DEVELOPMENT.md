@@ -63,7 +63,7 @@ On Linux CI, use `npx playwright install --with-deps chromium webkit firefox`. T
 
 ## Appearance and idle work
 
-Keep new looks scoped to the root `data-look` attribute in `docs/themes.css`. Only the chosen look name goes into `featherdeck-appearance` in local storage. The picker applies changes without rewriting the library. Minimal uses one local SVG for its swatch and banner. Classic uses a small tiled leather texture and a static pen illustration. Avoid animation loops and remote fonts. The device suite checks all looks, persistence and dark-mode study. To capture sample screens locally, create an empty directory and run `SHOTS=/path/to/directory DEVICES_ONLY=1 node tests/mobile.cjs`.
+Keep new looks scoped to the root `data-look` attribute in `docs/themes.css`. The picker saves only preferences in `featherdeck-look-v2` and `featherdeck-mode`. The legacy `featherdeck-appearance` value is read only as a fallback. Its old Minimal identifier maps to Aqua. Auto mode schedules one wake-up at the next local 07:00 or 19:00 boundary, recalculates on foregrounding and changes the palette without re-rendering a draft or study session. The Anki table reuses the existing study plan. Avoid animation loops and remote fonts. The device suite checks all looks, persistence and dark-mode study. To capture sample screens locally, create an empty directory and run `SHOTS=/path/to/directory DEVICES_ONLY=1 node tests/mobile.cjs`.
 
 The scheduler sets a single timeout for the next calendar boundary, due time or backup reminder on idle study and deck screens. Hidden pages defer rendering. Sync polling checks file metadata before cloning the library.
 

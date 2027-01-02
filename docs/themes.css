@@ -14,17 +14,17 @@
 }
 .looks {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 9px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
   margin: 10px 0 6px;
 }
 .look-choice {
   position: relative;
   display: grid;
   text-align: center;
-  font-size: 13px;
+  font-size: 12px;
   gap: 5px;
-  padding: 4px 4px 7px;
+  padding: 3px 3px 6px;
   margin: 0;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -38,26 +38,26 @@
 .look-choice input {
   position: absolute;
   z-index: 1;
-  right: 8px;
-  top: 8px;
+  right: 5px;
+  top: 5px;
   margin: 0;
   padding: 0;
-  width: 15px;
-  height: 15px;
+  width: 13px;
+  height: 13px;
   min-height: 0;
   appearance: auto;
-  accent-color: #216650;
+  accent-color: var(--green);
 }
 .swatch {
   display: grid;
   place-items: center;
-  height: 58px;
+  height: 47px;
   border-radius: 6px;
   color: #185843;
 }
 .swatch svg {
-  width: 26px;
-  height: 26px;
+  width: 21px;
+  height: 21px;
 }
 .swatch-aqua {
   color: #134e89;
@@ -350,7 +350,6 @@
   box-shadow: 0 1px #f9c48438;
   pointer-events: none;
 }
-[data-look="classic"] .look-choice input { accent-color: #245cac; }
 [data-look="classic"] .brand {
   font: bold 24px Georgia, "Times New Roman", serif;
   gap: 5px;
@@ -817,8 +816,7 @@ main > .hero + .between { margin-bottom: 12px; }
 :is([data-look="minimal"],[data-look="modern"]) h2 { font-size: clamp(20px,3vw,25px); }
 :root :focus-visible { outline-offset: 1px; }
 :root .row .open:focus-visible { outline-offset: -2px; }
-:root .look-choice input { accent-color: var(--green); }
-:root .look-choice:focus-within { outline: 2px solid var(--green); outline-offset: 2px; }
+:root .look-choice:has(:focus-visible) { outline: 2px solid var(--green); outline-offset: 2px; }
 .modes {
   display: flex;
   gap: 4px;
@@ -852,14 +850,9 @@ main > .hero + .between { margin-bottom: 12px; }
   background: var(--paper);
   box-shadow: 0 1px 4px #13274426;
 }
-.modes label:focus-within { outline: 2px solid var(--green); }
+.modes label:has(:focus-visible) { outline: 2px solid var(--green); }
 #look-note { display: block; font-weight: 400; font-size: 13px; }
 :root .app-version + p:empty + button { margin-top: 3px; }
-:root .looks { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px; }
-:root .swatch { height: 47px; }
-:root .look-choice { font-size: 12px; padding: 3px 3px 6px; }
-:root .look-choice input { right: 5px; top: 5px; width: 13px; height: 13px; }
-:root .swatch svg { width: 21px; height: 21px; }
 :root .swatch-minimal { background: #e4ede0; }
 .swatch-modern { color: #454cc3; background: linear-gradient(125deg, #e0f3ff, #c6bcff); }
 .swatch-anki {
@@ -867,6 +860,8 @@ main > .hero + .between { margin-bottom: 12px; }
   background: linear-gradient(90deg, #3a6cca 33%, #c85647 33% 66%, #4e985c 66%) center bottom / 80% 4px no-repeat, #edf0f5;
 }
 @media (max-width: 650px) {
+  :root #filter + button { white-space: nowrap; padding-inline: 10px; }
+  :root #filter { text-overflow: ellipsis; padding-inline: 9px; }
   :root header { gap: 6px; padding-inline: 3%; }
   :root header nav button { padding-inline: 8px; }
   :root header nav svg { display: none; }
@@ -879,6 +874,8 @@ main > .hero + .between { margin-bottom: 12px; }
   :root main .ratings { gap: 5px; }
   :root .study-actions .ratings button { font-size: 15px; }
   :root .hero + .between button { white-space: nowrap; }
+  :root .log-list .row { padding-block: 14px; }
+  :root footer { margin-top: 18px; row-gap: 0; }
   :root .stats-grid .panel { padding: 14px; }
   :root .stats-filters { gap: 8px; }
   :root .stats-filters select { padding-inline: 8px; }
@@ -906,6 +903,7 @@ main > .hero + .between { margin-bottom: 12px; }
   :root .looks { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
   :root .look-choice { font-size: 13px; padding: 3px; gap: 2px; }
   :root .swatch { height: 35px; }
+  :root .swatch-classic svg { margin-top: 10px; height: 19px; }
   :root .app-version button { font-size: 13px; }
 }
 @media (max-width: 385px) {
@@ -914,6 +912,9 @@ main > .hero + .between { margin-bottom: 12px; }
   :root header { padding-inline: 2%; gap: 4px; }
   :root[data-look] header nav button { font-size: 13px; padding-inline: 5px; }
   :root[data-look="anki"] header nav button { padding-inline: 2px; }
+  :root[data-look="modern"] .brand { font-size: 16px; }
+  :root[data-look="modern"] nav { padding: 2px; }
+  :root[data-look="aqua"] .brand { font-size: 16px; }
   :root[data-look] main > .between h2 { font-size: 18px; }
   :root main > .between > .wrap button { font-size: 13px; padding: 6px; }
   :root main > .hero + .between .wrap button svg { display: none; }

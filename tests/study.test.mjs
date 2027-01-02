@@ -78,3 +78,19 @@ test("new-card cap does not hide a later learning step today", () => {
   data.limit = 0;
   assert.equal(plan(data, now).upcoming().limited, true);
 });
+
+test("Anki columns match the exact deck queue including capped learning and relearning", () => {
+  const cards = [0, 1, 2, 3, 2, 0].map((state, i) => {
+    const c = card("a", state ? 2 : 0, i === 2 ? -20 : i - 10);
+    c.schedule.state = state;
+    return c;
+  });
+  for (const limit of [0, 1, 2, 3, 4, 5, 10]) {
+    const { stages, queue } = plan({ ...library(cards), limit }, now);
+    const visible = queue("a");
+    const fresh = visible.filter(c => !c.schedule.reps).length;
+    const reviews = visible.filter(c => c.schedule.state === 2).length;
+    assert.deepEqual(stages().get("a"), [fresh, visible.length - fresh - reviews, reviews]);
+    assert.deepEqual(stages().get("b"), [0, 0, 0]);
+  }
+});

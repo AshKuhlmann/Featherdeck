@@ -25,7 +25,7 @@ Use Featherdeck in a current browser with JavaScript and IndexedDB enabled. The 
 
 The bundled [ts-fsrs 6.0.1](https://www.npmjs.com/package/ts-fsrs/v/6.0.1) scheduler uses FSRS-7 with 1 and 10 minute learning steps and a 10 minute relearning step. Settings apply to future ratings. Daily new and total rating caps are shared across decks and reset at local midnight. A deck shows its availability if studied next. The overall queue applies the shared caps once.
 
-**History** shows the last seven calendar days and your review log, newest first. A first rating counts as new. Each later rating counts as a repeat, including a second attempt on the same day. Choose **Show more** for the next 50 reviews. The dates follow the device’s local time.
+**Stats → History** shows the last seven calendar days and your review log, newest first. A first rating counts as new. Each later rating counts as a repeat, including a second attempt on the same day. Choose **Show more** for the next 50 reviews. The dates follow the device’s local time.
 
 **Keys** — Space reveals, 1–4 rate, Z undoes, D opens decks, B opens Browse, S opens Stats, A adds a card outside study.
 
@@ -47,13 +47,15 @@ Playback requires a current browser with WebAssembly SIMD, module workers, Web A
 
 ## Appearance
 
-Choose a look in **Settings → Appearance**. The change applies immediately and stays in the current browser profile. The sun or moon in the toolbar toggles light and dark mode separately.
+Tap **Featherdeck** to return to the deck list. Use **Browse** to edit or import cards and **Stats → History** for recent ratings. Open **Sync** in the footer or **Settings → Sync devices**.
 
-- **Default** keeps the illustrated hills and colorful deck icons.
-- **Minimal** pairs a silver desktop toolbar with Aqua buttons, folder icons and alternating list rows. Its small vector wallpaper stays on the home screen. Study cards have a solid reading surface.
-- **Classic** pairs a stitched leather toolbar with a spiral notebook, a fountain pen and glossy iOS 6-style controls. The pen stays off your study cards.
+Choose a look and a color mode in **Settings → Appearance**. Both apply immediately, work offline and stay on this device. **Auto** uses light from 07:00 until 19:00 local time and dark overnight. Choose **Light** or **Dark** to keep the same palette all day.
 
-All three work offline. A phone, tablet and Mac can use different looks while sharing the same decks.
+- **Minimal** is the new default, with warm paper, sage accents and an illustrated stack of cards.
+- **Aqua** retains the former Minimal design, including the silver toolbar, blue controls and folder icons. Devices that had selected the old Minimal open in Aqua.
+- **Classic** keeps the stitched leather toolbar, ruled notebook and glossy iOS 6-style controls.
+- **Modern** uses softly raised buttons, rounded cards and indigo highlights.
+- **Anki** uses a compact desktop-style table. New, Learn and Due show available cards under your daily limits, assuming you study that deck next. Select a deck name for its study overview, the gear for options, or **Study Now** to study across decks. Use **Decks** to return home. This look retains Featherdeck’s own scheduling, sync and import behavior.
 
 ## Cards and imports
 
@@ -93,7 +95,7 @@ No sign-in is required to study. Cards, media, settings and review history live 
 
 1. Download a current backup first. Choose **Settings → Restore file**, then select the Featherdeck JSON file.
 2. Check the incoming deck, card and review counts. Cancel if they look wrong. A damaged or incompatible file can fail validation before this prompt.
-3. After restoring, check **History** and open a familiar card. Use **Settings → Recover** immediately if you chose the wrong file.
+3. After restoring, check **Stats → History** and open a familiar card. Use **Settings → Recover** immediately if you chose the wrong file.
 
 There is one automatic recovery slot. A later deletion, edit that removes cards, restore or sync replacement can overwrite it. Keep a separate downloaded copy. A file restore clears the saved sync point. If GitHub still holds a related collection, the app pauses instead of guessing which edits to keep.
 

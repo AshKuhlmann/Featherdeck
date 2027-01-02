@@ -255,6 +255,36 @@ async function desktop(browser, url) {
     assert.equal(await page.locator("#results .row").count(), 1);
     assert.deepEqual(errors, []);
     console.log(browser.browserType().name(), "desktop keyboard passed");
+
+    // An old Minimal profile must reopen as Aqua. Simulate a device waking
+    // in the evening with an editor open, then verify a fixed override.
+    await page.evaluate(() => {
+      localStorage.setItem("featherdeck-appearance", "minimal");
+      localStorage.removeItem("featherdeck-look-v2");
+      localStorage.removeItem("featherdeck-mode");
+    });
+    const daytime = await page.evaluate(() => new Date().setHours(12, 0, 0, 0));
+    await page.clock.setFixedTime(new Date(daytime));
+    await page.reload();
+    await page.locator('html[data-look=aqua]:not(.dark) .hero').waitFor();
+    await page.locator("main [data-action=add]").first().click();
+    await page.fill("[name=front]", "A draft at dusk");
+    const wake = async (hour) => {
+      await page.clock.setFixedTime(new Date(daytime + (hour - 12) * 3600000));
+      await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    };
+    await wake(20);
+    await page.locator("html.dark").waitFor();
+    assert.equal(await page.inputValue("[name=front]"), "A draft at dusk");
+    await page.click("[data-action=close]");
+    await page.click("header [data-action=settings]");
+    await page.click('.modes label:has([value=dark])');
+    await wake(12);
+    assert.ok(await page.locator("html.dark").count());
+    await page.click('.modes label:has([value=auto])');
+    await page.locator("html:not(.dark)").waitFor();
+    assert.deepEqual(errors, []);
+    console.log(browser.browserType().name(), "Aqua migration, day/night draft and override passed");
   } finally {
     await page.close();
   }

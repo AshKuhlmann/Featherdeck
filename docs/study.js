@@ -29,7 +29,7 @@ export function plan(data, now = Date.now()) {
   const ratings = Math.max(0, data.limit - today);
   const fresh = Math.max(0, data.newLimit - introduced);
   const decks = new Map(
-    data.decks.map(({ id }) => [id, { total: 0, reviews: 0, fresh: 0, learning: 0 }]),
+    data.decks.map(({ id }) => [id, { total: 0, reviews: 0, fresh: 0 }]),
   );
   const due = [];
   for (const card of data.cards) {
@@ -37,7 +37,6 @@ export function plan(data, now = Date.now()) {
     counts.total++;
     if (card.schedule.dueAt > now) continue;
     counts[card.schedule.reps ? "reviews" : "fresh"]++;
-    if (card.schedule.reps && card.schedule.state !== 2) counts.learning++;
     due.push(card);
   }
   for (const counts of decks.values()) {
@@ -46,9 +45,22 @@ export function plan(data, now = Date.now()) {
       counts.reviews + Math.min(fresh, counts.fresh),
     );
   }
+  // The compact table needs the same order as queue() under a daily cap.
+  // Group due reviews once, without building a separate queue per deck.
+  const byDue = (a, b) => a.schedule.dueAt - b.schedule.dueAt;
+  function stages() {
+    const columns = new Map();
+    for (const [id, { available, reviews }] of decks)
+      columns.set(id, [Math.max(0, available - reviews), 0, 0]);
+    for (const card of due.filter((c) => c.schedule.reps).sort(byDue)) {
+      const row = columns.get(card.deck);
+      if (row[1] + row[2] < ratings) row[card.schedule.state === 2 ? 2 : 1]++;
+    }
+    return columns;
+  }
   function queue(deckId, active) {
     const candidates = due.filter((c) => !deckId || c.deck === deckId);
-    candidates.sort((a, b) => a.schedule.dueAt - b.schedule.dueAt);
+    candidates.sort(byDue);
     // A learning step can become due while the user is recalling a new card.
     // Keep the displayed question ahead of it, even in the final daily slot.
     const pinned = candidates.includes(active) && (active.schedule.reps > 0 || fresh > 0);
@@ -72,5 +84,5 @@ export function plan(data, now = Date.now()) {
     }
     return { next, limited: capped && next >= tomorrow, now };
   }
-  return { decks, queue, ratings, fresh, upcoming };
+  return { decks, queue, ratings, fresh, upcoming, stages, today };
 }
