@@ -63,7 +63,7 @@ On Linux CI, use `npx playwright install --with-deps chromium webkit firefox`. T
 
 ## Appearance and idle work
 
-Keep new looks scoped to the root `data-look` attribute in `docs/themes.css`. Only the chosen look name goes into `featherdeck-appearance` in local storage. The picker applies changes without rewriting the library. No animation loop, remote fonts or additional image files are needed. The device suite checks all looks, persistence and dark-mode study. To capture sample screens locally, create an empty directory and run `SHOTS=/path/to/directory DEVICES_ONLY=1 node tests/mobile.cjs`.
+Keep new looks scoped to the root `data-look` attribute in `docs/themes.css`. Only the chosen look name goes into `featherdeck-appearance` in local storage. The picker applies changes without rewriting the library. Minimal uses one local SVG for its swatch and banner. Avoid animation loops and remote fonts. The device suite checks all looks, persistence and dark-mode study. To capture sample screens locally, create an empty directory and run `SHOTS=/path/to/directory DEVICES_ONLY=1 node tests/mobile.cjs`.
 
 The scheduler sets a single timeout for the next calendar boundary, due time or backup reminder on idle study and deck screens. Hidden pages defer rendering. Sync polling checks file metadata before cloning the library.
 

@@ -241,6 +241,7 @@ const tile = (i) => `<span class="tile t${i}">${icon(shapes[i])}</span>`;
 function render() {
   stopSpeech();
   document.documentElement.classList.toggle("dark", data.dark);
+  if (document.documentElement.dataset.look === "minimal") applyLook("minimal");
   $("header").innerHTML =
     btn("Decks", icon("feather") + "Featherdeck", "brand") +
     "<nav>" +
@@ -734,7 +735,7 @@ function applyLook(value) {
   const look = Object.hasOwn(looks, value) ? value : "default";
   document.documentElement.dataset.look = look;
   $("meta[name=theme-color]").content = {
-    default: "#185d49", minimal: "#263e38", classic: "#724125",
+    default: "#185d49", minimal: document.documentElement.classList.contains("dark") ? "#353c48" : "#dedfe2", classic: "#724125",
   }[look];
 }
 function appearance() {
@@ -1608,6 +1609,7 @@ async function checkOffline() {
               "app.js",
               "style.css",
               "themes.css",
+              "aqua.svg",
               "fsrs.js",
               "merge.js",
               "remote.js",

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" viewBox="0 0 600 240" width="600" height="240" fill="none">
+  <defs>
+    <linearGradient id="sky" x2=".88" y2=".65">
+      <stop stop-color="#f4faff"/>
+      <stop offset=".56" stop-color="#aedfff"/>
+      <stop offset="1" stop-color="#689ede"/>
+    </linearGradient>
+    <linearGradient id="silk" x2=".45" y2="1">
+      <stop stop-color="#e9faff"/>
+      <stop offset=".45" stop-color="#7bcafd"/>
+      <stop offset=".84" stop-color="#3285dc"/>
+      <stop offset="1" stop-color="#5a84d5"/>
+    </linearGradient>
+    <linearGradient id="frost" x2="0" y2="1">
+      <stop stop-color="#ffffff" stop-opacity=".96"/>
+      <stop offset=".46" stop-color="#caf4ff" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#82b5ff" stop-opacity=".08"/>
+    </linearGradient>
+    <linearGradient id="tide" x2=".75" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset=".47" stop-color="#b7ecff"/>
+      <stop offset="1" stop-color="#7e9de7"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h600v240H0z"/>
+  <path fill="url(#silk)" d="M0 72C231 290 468 192 600 0v240H0z"/>
+  <path fill="url(#frost)" d="M78 228C364 300 434 79 600 49v191H78z"/>
+  <path fill="#f5fbff" opacity=".42" d="M148 0c132 16 208 187 452 145v-11C381 172 317 38 246 0z"/>
+  <path fill="url(#frost)" d="M155 0C315 22 330 211 600 179v61H0V0z"/>
+  <path fill="url(#tide)" d="M0 87C264 437 366 44 600 98v142H0z"/>
+  <path fill="url(#frost)" d="M600 220C430 155 281 69 0 206v34h600z"/>
+  <path stroke="white" stroke-opacity=".77" d="M0 87C264 437 366 44 600 98M102 231C328 282 442 77 600 49"/>
+  <path fill="#3379ca" opacity=".23" d="M160 240c214-44 346 5 440-124v124z"/>
+  <path fill="url(#frost)" d="M263 240c85-52 237 7 337-96v96z"/>
+</svg>

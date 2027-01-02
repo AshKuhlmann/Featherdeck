@@ -50,7 +50,7 @@ Playback requires a current browser with WebAssembly SIMD, module workers, Web A
 Choose a look in **Settings → Appearance**. The change applies immediately and stays in the current browser profile. The sun or moon in the toolbar toggles light and dark mode separately.
 
 - **Default** keeps the illustrated hills and colorful deck icons.
-- **Minimal** uses plain surfaces, fine rules and a single accent. It removes the landscape, shadows and dialog blur.
+- **Minimal** pairs a silver desktop toolbar with Aqua buttons, folder icons and alternating list rows. Its small vector wallpaper stays on the home screen. Study cards have a solid reading surface.
 - **Classic** pairs a stitched leather toolbar with ruled index cards and glossy buttons.
 
 All three work offline. A phone, tablet and Mac can use different looks while sharing the same decks.

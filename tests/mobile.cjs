@@ -14,6 +14,7 @@ const server = http.createServer((req, res) => {
     "Content-Type",
     {
       js: "application/javascript",
+      svg: "image/svg+xml",
       html: "text/html",
       webmanifest: "application/manifest+json",
       css: "text/css",

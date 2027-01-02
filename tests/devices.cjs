@@ -62,8 +62,22 @@ async function appearance(page, device, touchMode) {
     assert.equal(await root.getAttribute("data-look"), look);
     await checkSize(page, device + " " + look);
     if (look === "minimal") {
-      assert.equal(await page.locator(".hero").evaluate((el) =>
-        getComputedStyle(el).backgroundImage), "none");
+      const chrome = await page.evaluate(() => ({
+        hero: getComputedStyle(document.querySelector(".hero")).backgroundImage,
+        bar: getComputedStyle(document.querySelector("header")).backgroundImage,
+        tab: getComputedStyle(document.querySelector(".tile"), "::before").content,
+        tint: document.querySelector('meta[name="theme-color"]').content,
+      }));
+      assert.match(chrome.hero, /aqua\.svg/);
+      assert.doesNotMatch(chrome.hero, /hills/);
+      assert.match(chrome.bar, /linear-gradient/);
+      assert.notEqual(chrome.tab, "none");
+      assert.equal(chrome.tint, "#dedfe2");
+      await page.evaluate(async () => {
+        const art = new Image();
+        art.src = "./aqua.svg";
+        await art.decode();
+      });
     }
     if (process.env.SHOTS)
       await page.screenshot({ path: process.env.SHOTS + "/" + device + "-" + look + ".png" });
@@ -80,6 +94,11 @@ async function appearance(page, device, touchMode) {
     await hit(".hero [data-action=study]");
     await hit("[data-action=show]");
     await checkSize(page, device + " " + look + " dark ratings");
+    if (look === "minimal") {
+      assert.equal(await page.locator(".study").evaluate((el) =>
+        getComputedStyle(el).backgroundImage), "none");
+      assert.equal(await page.locator('meta[name="theme-color"]').getAttribute("content"), "#353c48");
+    }
     await hit("[data-action=Decks]");
     await hit("[data-action=theme]");
     await page.locator("html:not(.dark)").waitFor();

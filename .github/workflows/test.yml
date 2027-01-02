@@ -29,7 +29,16 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.62.1
           npx playwright install --with-deps chromium webkit firefox
       - name: Phone, tablet, split view and desktop browsers
-        run: DEVICES_ONLY=1 node tests/mobile.cjs
+        run: |
+          mkdir -p test-results/themes
+          SHOTS=test-results/themes DEVICES_ONLY=1 node tests/mobile.cjs
+      - name: Save sample-library theme previews
+        if: github.ref == 'refs/heads/test/automatic-sync'
+        uses: actions/upload-artifact@v4
+        with:
+          name: theme-previews
+          path: test-results/themes
+          retention-days: 3
       - name: Offline study and simulated GitHub sync
         run: node tests/browser.cjs
       - name: Upgrade, recovery and mobile layouts
