@@ -16,6 +16,11 @@ const icons = {
   chevron: "M9 5l7 7-7 7",
   archive: "M3 4h18v5H3zM5 9v11h14V9m-9 4h4",
   download: "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",
+  phone: "M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2M11 18h2",
+  laptop: "M4 17V6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v11M2 17h20l-1 2H3z",
+  share: "M12 15V2m-4 4 4-4 4 4M8 9H4v12h16V9h-4",
+  addHome: "M6 3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3M7 12h10m-5-5v10",
+  shield: "M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6",
   sound: "M3 9h4l5-5v16l-5-5H3ZM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14",
   trash: "M3 6h18M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7",
   gear: "M10 2h4l.6 3 2 .9 2.6-1.3 2.1 3.5-2.3 2v3.8l2.3 2-2.1 3.5-2.6-1.3-2 .9-.6 3h-4l-.6-3-2-.9-2.6 1.3-2.1-3.5 2.3-2v-3.8l-2.3-2 2.1-3.5 2.6 1.3 2-.9ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
@@ -800,8 +805,15 @@ function appearance() {
     </div>
     <small id="look-note">Auto uses light from 07:00 to 19:00. Changes apply immediately on this device.</small></fieldset>`;
 }
-const build = 16;
+const build = 17;
 const badge = (key) => `<img class="theme-icon" width="28" height="28" alt="" src="icon-${key}.png">`;
+
+function updateControls() {
+  return `<div class="flex wrap app-version">
+    <small>Build ${build}</small>
+    <button id="check-update" type="button" class="plain">Check for updates</button>
+  </div><p id="update-status" role="status"></p>`;
+}
 
 function settings() {
   const row = (key, name, glyph, value = "") =>
@@ -818,11 +830,8 @@ function settings() {
         row("library", "Backups & data", "archive") +
         row("offline", "Install & offline", "download") +
       '</div>' +
-      `<div class="flex wrap app-version">
-        <small>Build ${build}</small>
-        <button id="check-update" type="button" class="plain">Check for updates</button>
-      </div><p id="update-status" role="status"></p>
-    </div>`);
+      updateControls() +
+    "</div>");
   $("#check-update").onclick = manualUpdate;
 }
 
@@ -906,14 +915,79 @@ function librarySettings() {
     });
 }
 
-function offlineSettings() {
-  modal("Install & offline", `<div class="stack">
-    <p>In Safari on iPhone or iPad, tap Share → Add to Home Screen. Choose Open as Web App if offered. On Mac, use Add to Dock in Safari or your browser’s install option.</p>
-    <p>Open Featherdeck online and wait for Ready offline. Use the same icon or browser profile each time.</p>
-    <p>Browser tabs and installed apps can have separate libraries. Use Sync or download a backup before switching devices or clearing site data.</p>
-    <p>To check for updates, return to Settings. Close Settings and return to Decks to apply a download.</p>
-  </div>`);
+function installSteps(device) {
+  const steps = {
+    ios: [
+      `In Safari, tap <strong>${icon("share")} Share</strong>.`,
+      `Choose <strong>${icon("addHome")} Add to Home Screen</strong>.
+        <p>Turn on <b>Open as Web App</b> if offered, then tap <b>Add</b>.</p>`,
+    ],
+    mac: [
+      "Open Featherdeck in <strong>Safari</strong>.",
+      `Choose <strong>File → Add to Dock</strong>, then click <strong>Add</strong>.
+        <p>In another browser, look for <b>Install app</b>.</p>`,
+    ],
+    other: [
+      "Open your browser’s <strong>menu</strong>.",
+      `Choose <strong>Install app</strong> or <strong>Add to Home Screen</strong>.
+        <p>If neither appears, bookmark this page.</p>`,
+    ],
+  };
+  return [...steps[device],
+    `Open ${device === "other" ? "Featherdeck" : "the new app"} while online.
+      <p>Wait for <b>Ready offline</b>.</p>`,
+  ].map(step => `<li>${step}</li>`).join("");
 }
+
+function offlineSettings() {
+  // iPad Safari can identify itself as a Mac. The picker always allows switching.
+  const mac = /Macintosh/.test(navigator.userAgent);
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (mac && navigator.maxTouchPoints > 1);
+  const device = ios ? "ios" : mac ? "mac" : "other";
+  const option = (key, glyph, label) => `<label>
+    <input type="radio" name="device" value="${key}" ${key === device ? "checked" : ""}>
+    ${icon(glyph)}${label}</label>`;
+  modal("Install & offline", `<div class="offline-guide">
+    <section class="pref-group">
+      <div class="offline-banner flex">
+        <div id="offline-status" role="status"></div>${badge(look)}
+      </div>
+      <div class="install-options modes" role="radiogroup" aria-label="Install on">
+        ${option("ios", "phone", "iPhone & iPad")}
+        ${option("mac", "laptop", "Mac")}
+        ${option("other", "globe", "Other")}
+      </div>
+      <ol class="install-steps" role="list" aria-live="polite">${installSteps(device)}</ol>
+    </section>
+    <section class="offline-library">
+      ${icon("shield")}
+      <div><h3>Keep your cards safe</h3>
+        <p>Tabs and apps can store cards separately. Use the same icon or browser profile each time.</p>
+        <p>Sync or back up before switching devices or clearing site data.</p>
+      </div>
+    </section>
+    <div class="pref-data">
+      ${btn("preference", icon("sync") + "Sync devices", "", "sync")}
+      ${btn("backup", icon("archive") + "Download backup")}
+    </div>
+    ${updateControls()}
+  </div>`);
+  showOfflineStatus();
+  $(".install-options").onchange = e => {
+    $(".install-steps").innerHTML = installSteps(e.target.value);
+  };
+  $("#check-update").onclick = manualUpdate;
+}
+
+function showOfflineStatus() {
+  const status = $("#offline-status");
+  if (!status || status.dataset.ready === String(ready)) return;
+  status.dataset.ready = ready;
+  status.innerHTML = ready
+    ? `<h3>${icon("check")} Ready offline</h3><p>Study here without Wi-Fi.</p>`
+    : `<h3>${icon("download")} Set up offline study</h3><p>Open Featherdeck online and wait for <b>Ready offline</b>.</p>`;
+}
+
 function backupFile() {
   return new File(
     [JSON.stringify(data)],
@@ -1707,6 +1781,7 @@ async function manualUpdate(event) {
   }
 }
 function showStatus() {
+  showOfflineStatus();
   const offline = ready
     ? "Saved on device · Ready offline"
     : "Saved on this device";

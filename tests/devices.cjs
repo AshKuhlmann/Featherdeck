@@ -84,6 +84,19 @@ async function appearance(page, device, touchMode) {
     await hit("dialog [data-action=settings]");
     await checkMenu();
     await shot(look + "-settings");
+    await pref("offline");
+    await checkSize(page, device + " " + look + " offline guide");
+    assert.match(await page.innerText("#offline-status h3"), /Ready offline/);
+    assert.equal(await page.locator(".install-steps li").count(), 3);
+    await shot(look + "-offline");
+    if (look === "aqua") {
+      for (const [value, text] of [["ios", /Open as Web App/], ["mac", /Add to Dock/], ["other", /bookmark/]]) {
+        await hit(`.install-options label:has([value="${value}"])`);
+        assert.match(await page.innerText(".install-steps"), text);
+        await checkSize(page, device + " install " + value);
+      }
+    }
+    await hit("dialog [data-action=settings]");
     await pref("library");
     await checkSize(page, device + " " + look + " library");
     const cleanup = page.locator("[data-action=examples]");
