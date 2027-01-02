@@ -1014,7 +1014,10 @@ dialog[data-preference] > .between [data-action=settings] svg { width: 23px; hei
   :root .sample-cleanup button[data-action=examples] { font-size: 13px; }
 }
 @media (max-height: 490px) and (min-width: 530px) {
-  :root dialog[aria-label="Settings"] { width: min(685px, 94%); }
+  :root dialog[aria-label="Settings"] { width: min(685px, 94%); padding-bottom: 7px; }
+  :root:not([data-look="aqua"],[data-look="classic"]) dialog[aria-label="Settings"] { padding-top: 7px; }
+  :root dialog[aria-label="Settings"] > .between:first-child { margin-bottom: 6px; }
+  :root .pref-menu button.pref-row { min-height: 46px; padding-block: 5px; }
   .pref-menu { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .pref-menu .app-version, #update-status { grid-column: 1 / -1; }
 }

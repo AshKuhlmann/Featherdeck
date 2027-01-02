@@ -16,14 +16,14 @@ Use Featherdeck in a current browser with JavaScript and IndexedDB enabled. The 
 
 1. **iPhone, iPad or iPad mini** — Open [Featherdeck](https://ashkuhlmann.github.io/Featherdeck/) in Safari. Tap **Share → Add to Home Screen**. If offered, turn on **Open as Web App**, then tap **Add**. On other devices, use the browser’s install option or bookmark the page.
 2. Open the app online and wait for **Ready offline** before disconnecting. When offline caching is unavailable, keep using the browser online. Use the same browser profile or Home Screen icon each time. Before switching, download a backup. Installed apps and browser tabs can keep separate libraries.
-3. Try a starter deck or choose **New deck** and **Add card**. Use the three dots for deck actions. **Settings → Remove unused sample decks** removes only matching example decks without reviews.
+3. Try a starter deck or choose **New deck** and **Add card**. Use the three dots for deck actions. **Settings → Backups & data → Remove unused sample decks** removes only matching example decks without reviews.
 4. Recall the answer, reveal it, then choose Again for a missed answer, Hard for difficult recall, Good for normal recall or Easy for effortless recall. Use Undo for the latest rating before it syncs.
 
 **Moving between devices** — Cards stay on the device where you created them. For a one-time move, download a backup and restore it on the other device. For ongoing updates, [connect each device](#sync-across-devices) once. Installing the app alone does not connect a device.
 
 **Updates** — Open Featherdeck online. A new release downloads in the background. Return to **Decks** to let the app reload after your dialog, study session or sync has finished. From build 13, **Settings → Check for updates** shows the installed build and checks for a newer one. Close Settings and return to Decks to apply it. On older versions, tap **Update available** if shown or close all Featherdeck windows and reopen the Home Screen app online. Keep your site data.
 
-The bundled [ts-fsrs 6.0.1](https://www.npmjs.com/package/ts-fsrs/v/6.0.1) scheduler uses FSRS-7 with 1 and 10 minute learning steps and a 10 minute relearning step. Settings apply to future ratings. Daily new and total rating caps are shared across decks and reset at local midnight. A deck shows its availability if studied next. The overall queue applies the shared caps once.
+The bundled [ts-fsrs 6.0.1](https://www.npmjs.com/package/ts-fsrs/v/6.0.1) scheduler uses FSRS-7 with 1 and 10 minute learning steps and a 10 minute relearning step. Change daily limits, retention and backup reminders in **Settings → Study settings**. Tap **Save settings** to apply them to future ratings. Daily new and total rating caps are shared across decks and reset at local midnight. A deck shows its availability if studied next. The overall queue applies the shared caps once.
 
 **Stats → History** shows the last seven calendar days and your review log, newest first. A first rating counts as new. Each later rating counts as a repeat, including a second attempt on the same day. Choose **Show more** for the next 50 reviews. The dates follow the device’s local time.
 
@@ -49,7 +49,9 @@ Playback requires a current browser with WebAssembly SIMD, module workers, Web A
 
 Tap **Featherdeck** to return to the deck list. Use **Browse** to edit or import cards and **Stats → History** for recent ratings. Open **Sync** in the footer or **Settings → Sync devices**.
 
-Choose a look and a color mode in **Settings → Appearance**. Both apply immediately, work offline and stay on this device. **Auto** uses light from 07:00 until 19:00 local time and dark overnight. Choose **Light** or **Dark** to keep the same palette all day.
+Choose a look and a color mode in **Settings → Appearance**. Tap the back arrow for the Settings list or × to return to the app. Both apply immediately, work offline and stay on this device. **Auto** uses light from 07:00 until 19:00 local time and dark overnight. Choose **Light** or **Dark** to keep the same palette all day.
+
+The app and browser tab use a matching icon. When adding Featherdeck to an Apple Home Screen, select a theme in Safari first. The system can keep an existing installation’s original icon. Keep your installation and local cards intact if its icon stays the same.
 
 - **Minimal** is the new default, with warm paper, sage accents and an illustrated stack of cards.
 - **Aqua** retains the former Minimal design, including the silver toolbar, blue controls and folder icons. Devices that had selected the old Minimal open in Aqua.
@@ -59,7 +61,7 @@ Choose a look and a color mode in **Settings → Appearance**. Both apply immedi
 
 ## Cards and imports
 
-Use plain text with an optional front image (PNG, JPEG, WebP, GIF). Use double braces like `The sky is {{blue}}` or numbered clozes like `{{c1::Mercury}} is closest to the {{c2::Sun::star}}`. Each distinct number creates a card. Editing a numbered note updates siblings. Deleting a card retains review history. If an edit removes a numbered card, **Settings → Recover** can bring back the library from immediately before the edit. This replaces any changes you made since then.
+Use plain text with an optional front image (PNG, JPEG, WebP, GIF). Use double braces like `The sky is {{blue}}` or numbered clozes like `{{c1::Mercury}} is closest to the {{c2::Sun::star}}`. Each distinct number creates a card. Editing a numbered note updates siblings. Deleting a card retains review history. If an edit removes a numbered card, **Settings → Backups & data → Recover** can bring back the library from immediately before the edit. This replaces any changes you made since then.
 
 Choose **Save & add another** to keep entering cards in the same deck. For a cloze, select part of the front and tap **Hide selected text** to number it automatically.
 
@@ -89,13 +91,13 @@ Keep the output private. The security adapter **executes the trusted checkout’
 
 ## Protect your library
 
-No sign-in is required to study. Cards, media, settings and review history live in IndexedDB on this device. Clearing site data, storage eviction, or losing your phone can erase them. Avoid private browsing. Use **Settings → Download backup** regularly (or **Share or save file → Save to Files** on supported phones) and keep the JSON file somewhere safe. Restore replaces the local library after confirmation. The file is unencrypted. Reminders appear on the deck screen.
+No sign-in is required to study. Cards, media, settings and review history live in IndexedDB on this device. Clearing site data, storage eviction, or losing your phone can erase them. Avoid private browsing. Use **Settings → Backups & data → Download backup** regularly (or **Share or save file → Save to Files** on supported phones) and keep the JSON file somewhere safe. Restore replaces the local library after confirmation. The file is unencrypted. Reminders appear on the deck screen.
 
 ### Restore a backup
 
-1. Download a current backup first. Choose **Settings → Restore file**, then select the Featherdeck JSON file.
+1. Download a current backup first. Choose **Settings → Backups & data → Restore file**, then select the Featherdeck JSON file.
 2. Check the incoming deck, card and review counts. Cancel if they look wrong. A damaged or incompatible file can fail validation before this prompt.
-3. After restoring, check **Stats → History** and open a familiar card. Use **Settings → Recover** immediately if you chose the wrong file.
+3. After restoring, check **Stats → History** and open a familiar card. Use **Settings → Backups & data → Recover** immediately if you chose the wrong file.
 
 There is one automatic recovery slot. A later deletion, edit that removes cards, restore or sync replacement can overwrite it. Keep a separate downloaded copy. A file restore clears the saved sync point. If GitHub still holds a related collection, the app pauses instead of guessing which edits to keep.
 

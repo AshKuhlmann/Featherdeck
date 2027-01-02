@@ -215,6 +215,24 @@ async function touch(browser, url, name, profile, width, height) {
     } else if (name === "iPad mini") {
       await appearance(p, browser.browserType().name() + "-mini", true);
     }
+    if (name === "iPad") {
+      // Exercise a full-size portrait tablet as well as the mini and split view.
+      await resize(1065, 1536);
+      await tap("settings");
+      await p.tap("dialog [data-id=appearance]");
+      await p.tap('.look-choice:has([value="classic"])');
+      await p.tap('.modes label:has([value="light"])');
+      await p.tap("dialog [data-action=settings]");
+      await checkSize(p, "iPad Classic settings");
+      const menuHeight = await p.locator("dialog").evaluate(d => d.scrollHeight);
+      assert.ok(menuHeight < 600, "tablet settings too tall: " + menuHeight);
+      if (process.env.SHOTS && browser.browserType().name() === "webkit")
+        await p.screenshot({ path: process.env.SHOTS + "/webkit-ipad-classic-settings.png", scale: "css" });
+      await p.tap("dialog [data-id=library]");
+      await checkSize(p, "iPad Classic library");
+      await tap("close");
+      await resize(width, height);
+    }
     await tap("study");
     await button("show").waitFor();
     const question = await p.innerText(".study .text");
@@ -254,6 +272,8 @@ async function touch(browser, url, name, profile, width, height) {
     await checkSize(p, name + " narrow settings");
     await resize(660, 320);
     await checkSize(p, name + " landscape settings");
+    if (process.env.SHOTS && browser.browserType().name() === "webkit")
+      await p.screenshot({ path: process.env.SHOTS + "/webkit-" + name.replace(" ", "") + "-landscape.png", scale: "css" });
     assert.ok(await p.locator("dialog").evaluate(d => d.scrollHeight <= d.clientHeight + 1));
     await tap("close");
     await resize(width, height);

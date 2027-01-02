@@ -65,6 +65,10 @@ On Linux CI, use `npx playwright install --with-deps chromium webkit firefox`. T
 
 Keep new looks scoped to the root `data-look` attribute in `docs/themes.css`. The picker saves only preferences in `featherdeck-look-v2` and `featherdeck-mode`. The legacy `featherdeck-appearance` value is read only as a fallback. Its old Minimal identifier maps to Aqua. Auto mode schedules one wake-up at the next local 07:00 or 19:00 boundary, recalculates on foregrounding and changes the palette without re-rendering a draft or study session. The Anki table reuses the existing study plan. Avoid animation loops and remote fonts. The device suite checks all looks, persistence and dark-mode study. To capture sample screens locally, create an empty directory and run `SHOTS=/path/to/directory DEVICES_ONLY=1 node tests/mobile.cjs`.
 
+Settings uses a compact index and a single native dialog. Each section keeps its own actions, validation and focus. Keep destructive actions labeled and visible without hover. Device tests exercise the menu in portrait and landscape, verify each icon link, and capture both light and dark sample cleanup screens.
+
+Regenerate the five 192 × 192 PNGs with `node tools/icons.mjs` from the repository root. The generator requires Inkscape and ImageMagick with `convert`. Each name follows its identifier in `docs/appearance.js`. Include new icons in `docs/sw.js` to make them available offline. The manifest retains a stable installation identity. The page selects the icon and Apple touch icon for the current theme.
+
 The scheduler sets a single timeout for the next calendar boundary, due time or backup reminder on idle study and deck screens. Hidden pages defer rendering. Sync polling checks file metadata before cloning the library.
 
 ## Automatic sync
