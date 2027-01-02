@@ -1,4 +1,4 @@
-import { looks, modes, lookKey, modeKey, deviceProfile, preferences, lighting } from "./appearance.js";
+import { looks, modes, lookKey, modeKey, deviceProfile, themeChoices, preferences, lighting } from "./appearance.js";
 import {
   cloze, ordinals, parseBackup, parts, validImage, validText,
 } from "./library.js";
@@ -12,6 +12,9 @@ const $ = (q) => document.querySelector(q),
   main = $("main"),
   dialog = $("dialog");
 const icons = {
+  auto: "M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18ZM12 3a9 9 0 0 1 0 18Z",
+  light: "M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5",
+  dark: "M20.8 14.2A9 9 0 0 1 9.8 3.2a9 9 0 1 0 11 11Z",
   help: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9 9a3 3 0 1 1 4 2.83q-1 .45-1 2.17M12 17h.01",
   back: "M15 5l-7 7 7 7",
   chevron: "M9 5l7 7-7 7",
@@ -809,22 +812,28 @@ function applyAppearance() {
     lightTimer = setTimeout(applyAppearance, Math.max(1, next - Date.now()));
 }
 function appearance() {
-  const automatic = device.look === "aqua" ? "laptop" : "phone";
-  const choice = ([key, label]) =>
+  const choices = themeChoices(device.look);
+  const selected = theme === device.look ? "device" : theme;
+  const legacy = choices.includes(selected) ? "" :
+    `<small class="legacy-note">${looks[theme]} stays active until you pick a theme below. You won’t be able to reselect it.</small>`;
+  const choice = key =>
     `<label class="look-choice">
-      <input type="radio" name="look" value="${key}" ${theme === key ? "checked" : ""}>
-      ${key === "device" ? icon(automatic) : badge(key)}
-      <span>${label}</span></label>`;
-  return `<fieldset class="appearance"><legend>Theme</legend>
-    <div class="looks">${Object.entries({ device: "Device", ...looks }).map(choice).join("")}</div>
-    <small class="device-note">Device selects <strong>${looks[device.look]}</strong> here. Phones and tablets use Classic, computers use Aqua.</small>
-    <h3>Color mode</h3><div class="modes" role="group" aria-label="Color mode">
+      <input type="radio" name="look" value="${key}" ${selected === key ? "checked" : ""}>
+      ${badge(key === "device" ? device.look : key)}
+      <span>${key === "device" ? "Device" : looks[key]}</span></label>`;
+  return `<div class="appearance">
+    <fieldset><legend>Theme</legend>${legacy}
+      <div class="looks">${choices.map(choice).join("")}</div>
+      <small class="device-note">Device uses <strong>${looks[device.look]}</strong> here.</small>
+    </fieldset>
+    <fieldset><legend>Color mode</legend><div class="modes">
     ${Object.entries(modes).map(([key, label]) =>
-      `<label><input type="radio" name="mode" value="${key}" ${mode === key ? "checked" : ""}>${label}</label>`).join("")}
+      `<label><input type="radio" name="mode" value="${key}" ${mode === key ? "checked" : ""}>${icon(key)}${label}</label>`).join("")}
     </div>
-    <small id="look-note">Auto uses light from 07:00 to 19:00 local time.</small></fieldset>`;
+    <small id="look-note">Auto uses light from 07:00 to 19:00 local time.</small></fieldset>
+  </div>`;
 }
-const build = 19;
+const build = 20;
 const badge = (key) => `<img class="theme-icon" width="28" height="28" alt="" src="icon-${key}.png">`;
 
 function updateControls() {
@@ -866,7 +875,22 @@ function openPreference(key) {
   dialog.dataset.preference = key;
   const title = $("dialog > .between");
   title.insertAdjacentHTML("afterbegin", tool("settings", "back", "Back to settings", key));
+  if (key === "appearance") appearanceNavigation();
   title.firstElementChild.focus({ preventScroll: true });
+}
+
+// Switch the title bar in place so changing themes never steals radio focus.
+function appearanceNavigation() {
+  const classic = look === "classic";
+  for (const [action, text, glyph, hint] of [
+    ["settings", "Back", "back", "Back to settings"],
+    ["close", "Done", "close", "Close"],
+  ]) {
+    const button = dialog.querySelector(`.between [data-action="${action}"]`);
+    button.innerHTML = classic ? `<span>${text}</span>` : icon(glyph);
+    button.title = classic && action === "close" ? text : hint;
+    button.setAttribute("aria-label", button.title);
+  }
 }
 
 function appearanceSettings() {
@@ -877,6 +901,8 @@ function appearanceSettings() {
     else mode = e.target.value;
     applyAppearance();
     if (changingLook) {
+      $(".legacy-note")?.remove();
+      appearanceNavigation();
       toolbar();
       if (page === "Decks") home();
       showStatus();

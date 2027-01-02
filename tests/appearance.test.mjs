@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { deviceProfile, preferences, lookKey, modeKey, lighting } from "../docs/appearance.js";
+import { deviceProfile, themeChoices, preferences, lookKey, modeKey, lighting } from "../docs/appearance.js";
 
 test("first launch, legacy looks and explicitly selected looks are distinct", () => {
   const read = (legacy, look, mode) => preferences({
@@ -50,4 +50,12 @@ test("mobile hints select Classic while touchscreen PCs and unknown browsers get
     { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)", maxTouchPoints: 10 },
     { userAgent: "Mozilla/5.0 (X11; Linux x86_64)" }, {},
   ]) assert.deepEqual(deviceProfile(nav), { look: "aqua", install: "other" });
+});
+
+test("the three theme choices always have different visual results", () => {
+  for (const [local, other] of [["classic", "aqua"], ["aqua", "classic"]]) {
+    const keys = themeChoices(local);
+    assert.deepEqual(keys, ["device", other, "minimal"]);
+    assert.equal(new Set(keys.map(k => k === "device" ? local : k)).size, 3);
+  }
 });

@@ -19,6 +19,11 @@ export function deviceProfile({ userAgent = "", platform = "", maxTouchPoints = 
   };
 }
 
+// Device represents the local default, so never repeat it in the picker.
+export function themeChoices(defaultLook) {
+  return ["device", defaultLook === "classic" ? "aqua" : "classic", "minimal"];
+}
+
 export function preferences(storage) {
   const old = storage.getItem("featherdeck-appearance");
   const next = storage.getItem(lookKey);

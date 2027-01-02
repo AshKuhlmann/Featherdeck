@@ -61,6 +61,8 @@ async function appearance(page, device, touchMode) {
     await hit("[data-action=settings]");
     await pref("appearance");
     await hit(`.modes label:has([value="${value}"])`);
+    assert.ok(await page.locator(`[name=mode][value="${value}"]`).isChecked());
+    if (value === "dark") await shot((await root.getAttribute("data-look")) + "-appearance-dark");
     await hit("[data-action=close]");
   };
   await hit("[data-action=settings]");
@@ -68,14 +70,40 @@ async function appearance(page, device, touchMode) {
   await pref("appearance");
   assert.ok(await page.locator('[name=look][value=device]').isChecked());
   assert.equal((await page.innerText(".device-note strong")).toLowerCase(), automatic);
+  const expected = ["device", touchMode ? "aqua" : "classic", "minimal"];
+  const choices = () => page.locator(".looks input").evaluateAll(inputs => inputs.map(i => i.value));
+  assert.deepEqual(await choices(), expected);
+  assert.equal(await page.locator(".looks img").first().getAttribute("src"), "icon-" + automatic + ".png");
   await shot("device-appearance");
   assert.ok(await page.locator('[name=mode][value=auto]').isChecked());
   await hit('.modes label:has([value="light"])');
   await hit("[data-action=close]");
   for (const look of ["aqua", "classic", "modern", "anki", "minimal"]) {
+    const legacy = look === "modern" || look === "anki";
+    if (legacy) {
+      // Existing installations may still use themes absent from the new picker.
+      await page.evaluate(key => localStorage.setItem("featherdeck-look-v2", key), look);
+      await page.reload();
+      await page.locator(".hero").waitFor();
+    }
     await hit("[data-action=settings]");
     await pref("appearance");
-    await hit(`.look-choice:has([value="${look}"])`);
+    assert.deepEqual(await choices(), expected);
+    if (legacy) {
+      assert.ok(await page.locator(".legacy-note").isVisible());
+      assert.equal(await page.locator(".looks :checked").count(), 0);
+    } else {
+      const key = look === automatic ? "device" : look;
+      await hit(`.look-choice:has([value="${key}"])`);
+      assert.ok(await page.locator(`[name=look][value="${key}"]`).isChecked());
+      assert.equal(await page.locator(".legacy-note").count(), 0);
+      const selected = page.locator(".appearance .modes label:has(:checked)");
+      assert.match(await selected.evaluate(el => getComputedStyle(el).backgroundImage), /linear-gradient/);
+    }
+    if (look === "classic") {
+      assert.equal(await page.innerText("dialog [data-action=settings]"), "Back");
+      assert.equal(await page.innerText("dialog [data-action=close]"), "Done");
+    } else assert.equal(await page.locator("dialog .between button svg").count(), 2);
     assert.equal(await root.getAttribute("data-look"), look);
     await checkSize(page, device + " " + look + " settings");
     await shot(look + "-appearance");
@@ -249,7 +277,8 @@ async function touch(browser, url, name, profile, width, height) {
       await resize(1065, 1536);
       await tap("settings");
       await p.tap("dialog [data-id=appearance]");
-      await p.tap('.look-choice:has([value="classic"])');
+      assert.ok(await p.locator('[name=look][value=device]').isChecked());
+      assert.equal(await p.locator(".looks label").count(), 3);
       await p.tap('.modes label:has([value="light"])');
       await p.tap("dialog [data-action=settings]");
       await checkSize(p, "iPad Classic settings");

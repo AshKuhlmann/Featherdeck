@@ -1,7 +1,7 @@
 .app-version { justify-content: space-between; gap: 2px; }
 .app-version button.plain { color: var(--green); padding-inline: 0; }
 /* Each theme is a native radio label with its app icon. */
-.appearance {
+.appearance fieldset {
   min-width: 0;
   padding: 0;
   margin: 0;
@@ -13,17 +13,17 @@
 }
 .looks {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
   margin: 10px 0 8px;
 }
 .look-choice {
   position: relative;
   display: grid;
   text-align: center;
-  font-size: 12px;
-  gap: 5px;
-  padding: 9px 3px 6px;
+  font-size: 14px;
+  gap: 6px;
+  padding: 12px 3px 9px;
   margin: 0;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -37,8 +37,8 @@
 .look-choice input {
   position: absolute;
   z-index: 1;
-  right: 5px;
-  top: 5px;
+  right: 6px;
+  top: 6px;
   margin: 0;
   padding: 0;
   width: 13px;
@@ -880,7 +880,7 @@ main > .hero + .between { margin-bottom: 12px; }
   .deck-list { font-size: 13px; }
 }
 @media (max-width: 510px) {
-  :root .looks { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
+  :root .looks { gap: 7px; }
   :root .look-choice { font-size: 13px; padding: 3px; gap: 2px; }
   :root .app-version button { font-size: 13px; }
 }
@@ -918,24 +918,114 @@ main > .hero + .between { margin-bottom: 12px; }
 header .theme-icon { width: 27px; height: 27px; }
 :root[data-look] header .brand { gap: 8px; }
 :root[data-look="anki"] header .theme-icon { width: 23px; height: 23px; }
-.appearance h3 { font-size: 16px; font-weight: 600; }
+
 .appearance .theme-icon { width: 42px; height: 42px; justify-self: center; }
-.look-choice > svg {
-  width: 34px;
-  height: 100%;
-  max-height: 42px;
-  justify-self: center;
-  color: var(--green);
-  stroke-width: 1.5;
-}
-.device-note { display: block; color: var(--dim); font-size: 13px; margin-bottom: 18px; }
+.appearance small { display: block; color: var(--dim); font-size: 13px; }
+.legacy-note { margin-top: 6px; }
+.appearance fieldset + fieldset { margin-top: 18px; }
 .appearance .modes { margin-top: 9px; }
+.appearance .modes label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 14px;
+  isolation: isolate;
+}
+.appearance .modes svg { width: 17px; height: 17px; }
+.appearance .modes label:first-child svg { fill: currentColor; fill-rule: evenodd; }
+.appearance .modes label:has(:focus-visible) { outline-offset: -3px; z-index: 1; }
+:is([data-look="classic"], [data-look="aqua"]) .appearance .modes {
+  padding: 0;
+  gap: 0;
+  border: none;
+  background: transparent;
+}
+:is([data-look="classic"], [data-look="aqua"]) .appearance .modes label {
+  color: var(--ink);
+  border-radius: 0;
+  background: var(--enamel, var(--bevel));
+  text-shadow: 0 1px var(--ridge, var(--groove));
+  box-shadow: inset 0 1px var(--ridge, var(--shine)), 0 1px 2px #0002;
+  border: 1px solid var(--edge);
+}
+.appearance .modes input { cursor: pointer; touch-action: manipulation; }
+:is([data-look="classic"], [data-look="aqua"]) .appearance .modes label + label { margin-left: -1px; }
+:is([data-look="classic"], [data-look="aqua"]) .appearance .modes label:first-child { border-radius: 8px 0 0 8px; }
+:is([data-look="classic"], [data-look="aqua"]) .appearance .modes label:last-child { border-radius: 0 8px 8px 0; }
+[data-look="classic"] .appearance .modes label:has(:checked) {
+  z-index: 1;
+  color: white;
+  background: var(--blue);
+  border-color: #143b74;
+  box-shadow: inset 0 1px #fffd, inset 0 -1px #09306966, 0 1px 2px #0003;
+  text-shadow: 0 -1px 1px #123666;
+  outline-color: white;
+}
+[data-look="aqua"] .appearance .modes label:has(:checked) {
+  z-index: 1;
+  color: #092345;
+  background: var(--aqua);
+  border-color: #2766a4;
+  box-shadow: inset 0 1px #fff, inset 0 -1px #98dfff, 0 1px 2px #125e9955;
+  text-shadow: 0 1px #eafaffaf;
+}
+[data-look="minimal"] .appearance .modes { background: var(--hero); }
+[data-look="minimal"] .appearance .modes label:has(:checked) {
+  color: #fff;
+  background: linear-gradient(#286953,#1b543f);
+  border-radius: 9px;
+  box-shadow: 0 1px 3px #122f202b;
+  outline-color: white;
+}
+[data-look="modern"] .appearance .modes label:has(:checked) {
+  box-shadow: 2px 3px 6px var(--depth), -2px -2px 4px var(--shine);
+}
+[data-look="anki"] .appearance .modes { border-radius: 6px; }
+[data-look="anki"] .appearance .modes label:has(:checked) { background: #306dc2; color: #fff; }
+
+/* Glossy iOS-style title controls inside a larger, transparent touch target. */
+[data-look="classic"] dialog[data-preference="appearance"] > .between:first-child {
+  padding: 3px 9px 13px;
+}
+[data-look="classic"] dialog[data-preference="appearance"] > .between:first-child button {
+  flex: 0 0 64px;
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+  outline-color: #ffebbb;
+}
+[data-look="classic"] dialog[data-preference="appearance"] .between button span {
+  display: block;
+  width: 100%;
+  font-size: 13px;
+  line-height: 32px;
+  height: 34px;
+  border: 1px solid #281408b8;
+  border-radius: 7px;
+  background: var(--blue);
+  box-shadow: inset 0 1px #fff8, inset 0 -1px #0004, 0 1px #ffdfa344;
+  text-shadow: 0 -1px 1px #15100ac9;
+}
+[data-look="classic"] dialog[data-preference="appearance"] button[data-action=settings] span {
+  padding-left: 8px;
+  background: linear-gradient(#b88360, #895133 48%, #633219 51%, #784023);
+  clip-path: polygon(0 50%, 19% 0, 100% 0, 100% 100%, 19% 100%);
+}
+[data-look="classic"] dialog[data-preference="appearance"] .between button:active span {
+  box-shadow: inset 0 2px 8px #12090099;
+}
+@media (max-width: 385px) {
+  .appearance .modes label { font-size: 13px; gap: 4px; }
+  .appearance .modes svg { width: 15px; height: 15px; }
+}
 .appearance .look-choice input { background: var(--paper); }
 dialog[aria-label="Settings"], dialog[data-preference] {
   width: min(466px, 94%);
   scrollbar-gutter: auto;
 }
-dialog[data-preference="appearance"] { width: min(500px, 94%); }
+dialog[data-preference="appearance"] { width: min(440px, 94%); }
 dialog[aria-label="Settings"] > .between,
 dialog[data-preference] > .between { gap: 4px; }
 dialog[data-preference] > .between h2 {
