@@ -108,7 +108,11 @@ async function run(engine, url) {
       await p.setChecked("#remember", remember);
       await p.click("#syncNow");
       if (message) {
-        await p.locator("#progress").filter({ hasText: message }).waitFor();
+        const progress = p.locator("#progress");
+        await progress.filter({ hasText: message }).waitFor().catch(async (error) => {
+          console.error("Unexpected sync status:", await progress.allTextContents());
+          throw error;
+        });
         await click("close");
       } else
         await p

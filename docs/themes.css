@@ -1,6 +1,6 @@
-/* The swatches are native radio labels. No thumbnails or font files. */
 .app-version { justify-content: space-between; gap: 2px; }
 .app-version button.plain { color: var(--green); padding-inline: 0; }
+/* The swatches are native radio labels. No thumbnails or font files. */
 .appearance {
   min-width: 0;
   padding: 0 0 16px;
@@ -349,6 +349,7 @@
   box-shadow: 0 1px #f9c48438;
   pointer-events: none;
 }
+[data-look="classic"] .look-choice input { accent-color: #245cac; }
 [data-look="classic"] .brand {
   font: bold 24px Georgia, "Times New Roman", serif;
   gap: 5px;
@@ -402,28 +403,30 @@
 }
 [data-look="classic"] :is(.hero, .study) {
   --inset: 42px;
+  --spacing: 38px;
   position: relative;
   background:
     linear-gradient(90deg, #77401d14, transparent 30px),
     linear-gradient(90deg, transparent var(--inset), var(--margin) var(--inset) calc(var(--inset) + 1px), transparent 0),
-    repeating-linear-gradient(180deg, transparent 0 31px, var(--rule) 31px 32px),
+    repeating-linear-gradient(180deg, transparent 0 calc(var(--spacing) - 1px), var(--rule) 0 var(--spacing)),
     var(--page);
   border: 1px solid #aa9c7e;
   border-radius: 6px 11px 11px 6px;
   box-shadow: inset 0 1px #fff6, 0 2px var(--page), 0 3px #a7987e,
     0 5px var(--page), 0 6px #978770, 0 8px 7px #32211035;
 }
-[data-look="classic"] .hero { padding: 23px 20px 23px 62px; }
+[data-look="classic"] .hero { padding: 14px 20px 23px 62px; }
 /* Repeat a metal ring and punched hole every 32px down the spine. */
 [data-look="classic"] .hero::before {
   content: "";
   position: absolute;
-  left: -9px;
+  left: -8px;
   top: 50%;
   transform: translateY(-50%);
   height: 160px;
   width: 30px;
   background:
+    radial-gradient(ellipse 8px 4px at 11px 15px, #ffffffa6, transparent) 0 0 / 23px 32px repeat-y,
     linear-gradient(transparent 12px, #4b4641 12px, #fffffa 14px, #b4b3ae 16px, #55514d 18px, #282724 19px, #28170638 20px, transparent 23px) 0 0 / 23px 32px repeat-y,
     radial-gradient(circle, #332b22 4px, #81745a 5px, #fff7da 6px, transparent 7px) 14px 0 / 15px 32px repeat-y;
   pointer-events: none;
@@ -438,7 +441,7 @@
 }
 [data-look="classic"] .hero > * { width: fit-content; max-width: 52%; }
 [data-look="classic"] h1 {
-  font: bold clamp(30px, 4vw, 41px)/1.14 Georgia, "Times New Roman", serif;
+  font: bold clamp(30px, 4vw, 39px)/40px Georgia, "Times New Roman", serif;
   letter-spacing: -.03em;
 }
 [data-look="classic"] .hero .eyebrow {
@@ -446,15 +449,24 @@
   text-transform: none;
   letter-spacing: 0;
   color: #99412c;
-  margin: 0 0 6px;
+  margin: 0 0 2px;
 }
 .dark[data-look="classic"] .hero .eyebrow { color: #ffb8a4; }
-[data-look="classic"] .hero p { margin: 5px 0 17px; font-size: 15px; }
+[data-look="classic"] .hero p { margin: 6px 0 16px; font-size: 15px; }
 [data-look="classic"] .hero button { padding: 10px 18px; font-size: 16px; }
-[data-look="classic"] .study { --inset: 18px; padding-inline: 28px; }
+[data-look="classic"] .study {
+  --inset: 18px;
+  --spacing: 32px;
+  --rule: #639cc419;
+  padding-inline: 28px;
+}
+.dark[data-look="classic"] .study { --rule: #94c5ee11; }
 [data-look="classic"] .text { font: clamp(22px, 3vw, 28px)/32px Georgia, "Times New Roman", serif; }
 [data-look="classic"] .study hr { border-color: var(--margin); }
-[data-look="classic"] .study-actions { background: transparent; }
+[data-look="classic"] .study-actions {
+  background: linear-gradient(transparent, var(--bg) 14px);
+  padding-top: 18px;
+}
 [data-look="classic"] .row { padding: 11px 13px 11px 16px; gap: 12px; }
 [data-look="classic"] .row button.open { font-size: 16px; gap: 12px; }
 [data-look="classic"] .row .open:hover { background: transparent; }
@@ -533,9 +545,10 @@
 [data-look="classic"] .danger { color: #ab3021; }
 .dark[data-look="classic"] .danger { color: #ffb7ae; }
 @media (max-width: 650px) {
-  [data-look="classic"] .hero { --inset: 28px; padding: 18px 14px 19px 40px; }
+  [data-look="classic"] .hero { --inset: 28px; --spacing: 32px; padding: 10px 14px 19px 40px; }
+  [data-look="classic"] h1 { line-height: 32px; }
   [data-look="classic"] .hero > * { max-width: 100%; }
-  [data-look="classic"] .hero p { max-width: 82%; font-size: 14px; }
+  [data-look="classic"] .hero p { max-width: 82%; font-size: 14px; margin: 5px 0 16px; }
   [data-look="classic"] .hero::after {
     width: 32%;
     inset: auto 3% 6% auto;
@@ -556,6 +569,6 @@
   [data-look="classic"] .brand svg { width: 21px; }
   [data-look="classic"] nav button { padding-inline: 4px; font-size: 13px; }
   [data-look="classic"] .hero button { padding-inline: 12px; gap: 10px; font-size: 15px; }
-  [data-look="classic"] .hero::after { width: 29%; }
+  [data-look="classic"] .hero::after { width: min(31%, calc(100% - 192px)); }
   [data-look="classic"] main > .between h2 { font-size: 18px; }
 }
