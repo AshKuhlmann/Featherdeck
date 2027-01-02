@@ -48,22 +48,34 @@ async function appearance(page, device, touchMode) {
   await hit("[data-action=close]");
   await hit("nav [data-action=Stats]");
   assert.match(await page.innerText("main"), /0 reviews in 30 days/);
-  await hit("nav [data-action=Decks]");
+  await hit("header [data-action=Decks]");
   console.log(device, "guided preview with no ratings passed");
-  assert.equal(await root.getAttribute("data-look"), "default");
-  for (const look of ["minimal", "classic", "default"]) {
+  assert.equal(await root.getAttribute("data-look"), "minimal");
+  const shot = async (name) => {
+    if (process.env.SHOTS && device.startsWith("webkit"))
+      await page.screenshot({ path: process.env.SHOTS + "/" + device + "-" + name + ".png", scale: "css" });
+  };
+  const mode = async (value) => {
+    await hit("[data-action=settings]");
+    await hit(`.modes label:has([value="${value}"])`);
+    await hit("[data-action=close]");
+  };
+  await hit("[data-action=settings]");
+  assert.ok(await page.locator('[name=mode][value=auto]').isChecked());
+  await hit('.modes label:has([value="light"])');
+  await hit("[data-action=close]");
+  for (const look of ["aqua", "classic", "modern", "anki", "minimal"]) {
     await hit("[data-action=settings]");
     await hit(`.look-choice:has([value="${look}"])`);
     assert.equal(await root.getAttribute("data-look"), look);
     await checkSize(page, device + " " + look + " settings");
-    if (look === "classic" && process.env.SHOTS)
-      await page.screenshot({ path: process.env.SHOTS + "/" + device + "-classic-settings.png" });
+    await shot(look + "-settings");
     await hit("[data-action=close]");
     await page.reload();
     await page.locator(".hero").waitFor();
     assert.equal(await root.getAttribute("data-look"), look);
     await checkSize(page, device + " " + look);
-    if (look === "minimal") {
+    if (look === "aqua") {
       const chrome = await page.evaluate(() => ({
         hero: getComputedStyle(document.querySelector(".hero")).backgroundImage,
         bar: getComputedStyle(document.querySelector("header")).backgroundImage,
@@ -99,32 +111,42 @@ async function appearance(page, device, touchMode) {
       assert.match(notebook.toolbar, /grain\.svg/);
       assert.ok(notebook.offset < 6, device + " wrapped toolbar");
     }
-    if (process.env.SHOTS)
-      await page.screenshot({ path: process.env.SHOTS + "/" + device + "-" + look + ".png" });
+    await page.locator("html:not(.dark)").waitFor();
+    await shot(look);
+    if (look === "anki") {
+      assert.equal(await page.locator(".deck-list tbody tr").count(), 3);
+      assert.deepEqual(await page.locator(".deck-list tbody tr").first().locator("td").allTextContents(), ["5","0","0",""]);
+      await hit(".deck-list [data-action=overview]");
+      await hit("[data-action=close]");
+    }
+    await hit("header [data-action=Browse]");
+    await checkSize(page, device + " " + look + " browse");
+    await shot(look + "-browse");
     await hit("nav [data-action=Stats]");
     await page.selectOption("#period", "90");
     assert.equal(await page.locator(".heat li").count(), 90);
     await page.selectOption("#scope", { index: 1 });
     assert.equal(await page.locator(".forecast progress").count(), 7);
     await checkSize(page, device + " " + look + " statistics");
-    await hit("nav [data-action=Decks]");
-    await hit("[data-action=theme]");
+    await shot(look + "-stats");
+    await hit("[data-action=History]");
+    await checkSize(page, device + " " + look + " history");
+    await hit("header [data-action=Decks]");
+    await mode("dark");
     await page.locator("html.dark").waitFor();
     assert.equal(await root.getAttribute("data-look"), look);
-    if (process.env.SHOTS && look !== "default")
-      await page.screenshot({ path: process.env.SHOTS + "/" + device + "-" + look + "-dark.png" });
+    await shot(look + "-dark");
     await hit(".hero [data-action=study]");
     await hit("[data-action=show]");
     await checkSize(page, device + " " + look + " dark ratings");
-    if (look === "minimal") {
+    if (look === "aqua") {
       assert.equal(await page.locator(".study").evaluate((el) =>
         getComputedStyle(el).backgroundImage), "none");
       assert.equal(await page.locator('meta[name="theme-color"]').getAttribute("content"), "#353c48");
     }
-    if (process.env.SHOTS && look !== "default")
-      await page.screenshot({ path: process.env.SHOTS + "/" + device + "-" + look + "-review.png" });
+    await shot(look + "-review");
     await hit("[data-action=Decks]");
-    await hit("[data-action=theme]");
+    await mode("light");
     await page.locator("html:not(.dark)").waitFor();
   }
   console.log(device, "theme switching, persistence and dark study passed");
@@ -196,6 +218,7 @@ async function touch(browser, url, name, profile, width, height) {
     await checkSize(p, name + " narrow settings");
     await tap("close");
     await resize(width, height);
+    await tap("Stats");
     await tap("History");
     await checkSize(p, name + " history");
     assert.deepEqual(errors, []);

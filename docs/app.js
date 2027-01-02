@@ -1,3 +1,4 @@
+import { looks, modes, lookKey, modeKey, preferences, lighting } from "./appearance.js";
 import {
   cloze, ordinals, parseBackup, parts, validImage, validText,
 } from "./library.js";
@@ -11,6 +12,7 @@ const $ = (q) => document.querySelector(q),
   main = $("main"),
   dialog = $("dialog");
 const icons = {
+  gear: "M10 2h4l.6 3 2 .9 2.6-1.3 2.1 3.5-2.3 2v3.8l2.3 2-2.1 3.5-2.6-1.3-2 .9-.6 3h-4l-.6-3-2-.9-2.6 1.3-2.1-3.5 2.3-2v-3.8l-2.3-2 2.1-3.5 2.6 1.3 2-.9ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
   sync: "M3 10a9 9 0 0 1 15-5l3 3m0-6v6h-6M21 14a9 9 0 0 1-15 5l-3-3m0 6v-6h6",
   feather: "M3 21 16 8M6 18V11L14 3A5 5 0 0 1 21 10L18 13H13L15 16L13 18Z",
   Decks: "M2 7 12 2 22 7 12 12ZM2 12 12 17 22 12M2 17 12 22 22 17",
@@ -221,7 +223,7 @@ function seed() {
     ret: 90,
     newLimit: 20,
     limit: 200,
-    dark: matchMedia("(prefers-color-scheme:dark)").matches,
+    dark: false, // Legacy backup field. Appearance now lives on the device.
     backup: Date.now(),
     remind: 7,
   };
@@ -238,22 +240,23 @@ const total = (n) => n + " card" + (n === 1 ? "" : "s");
 const heading = (title, action = "") =>
   `<div class="flex between"><h2>${esc(title)}</h2>${action}</div>`;
 const tile = (i) => `<span class="tile t${i}">${icon(shapes[i])}</span>`;
+function toolbar() {
+  const anki = look === "anki";
+  const links = anki ? ["Decks", "add", "Browse", "Stats", "sync"] : ["Browse", "Stats"];
+  const currentPage = page === "History" ? "Stats" : page;
+  $("header").innerHTML =
+    (anki ? "" : btn("Decks", icon("feather") + "Featherdeck", "brand")
+      .replace("<button", '<button aria-label="Featherdeck · Decks" title="Back to decks"')) +
+    '<nav aria-label="Main">' + links.map((k) => {
+      const label = k === "add" ? "Add" : k === "sync" ? "Sync" : k;
+      return btn(k, (anki ? "" : icon(k)) + label, currentPage === k ? "active" : "");
+    }).join("") + '</nav><div class="flex">' +
+    tool("settings", "Settings", "Settings and backups") + "</div>";
+  $("header .active")?.setAttribute("aria-current", "page");
+}
 function render() {
   stopSpeech();
-  document.documentElement.classList.toggle("dark", data.dark);
-  applyLook(document.documentElement.dataset.look);
-  $("header").innerHTML =
-    btn("Decks", icon("feather") + "Featherdeck", "brand") +
-    "<nav>" +
-    ["Decks", "Browse", "Stats", "History"]
-      .map((k) => btn(k, icon(k) + k, page === k ? "active" : ""))
-      .join("") +
-    '</nav><div class="flex">' +
-    tool("sync", "sync", "Sync") +
-    tool("theme", data.dark ? "sun" : "moon", "Toggle light or dark mode") +
-    tool("settings", "Settings", "Settings and backups") +
-    "</div>";
-  $("nav .active")?.setAttribute("aria-current", "page");
+  toolbar();
   showStatus();
   if (page === "Decks") home();
   if (page === "Browse") browse();
@@ -283,6 +286,7 @@ function home() {
   const { decks, queue, upcoming } = plan(data),
     q = queue(),
     n = q.filter((c) => !c.schedule.reps).length;
+  if (look === "anki") return ankiHome(decks, q, upcoming);
   main.innerHTML = `<section class="hero"><div class="eyebrow">${new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</div>
  <h1>${q.length ? total(q.length) + " due" : data.cards.length ? "All caught up" : "Ready to learn?"}</h1>
  <p>${q.length ? n + " new &nbsp; · &nbsp; " + (q.length - n) + " to review" : data.cards.length ? esc(nextReview(upcoming())) : "Create your first cards to get started."}</p>
@@ -316,6 +320,27 @@ function home() {
      );
    })
    .join("")}</section>`;
+}
+// A compact deck browser using the same scheduler, limits and actions as other looks.
+function ankiHome(decks, q, upcoming) {
+  const rows = data.decks.map((d) => {
+    const { available, fresh, reviews, learning } = decks.get(d.id);
+    const due = Math.min(available, reviews);
+    const learn = Math.min(due, learning);
+    const cells = [Math.min(fresh, available - due), learn, due - learn];
+    return '<tr><th scope="row">' + btn("overview", esc(d.name), "open", d.id) + "</th>" +
+      cells.map((v) => '<td class="' + (v ? "" : "zero") + '">' + v + "</td>").join("") +
+      "<td>" + tool("options", "gear", "Deck options", d.id) + "</td></tr>";
+  }).join("");
+  const { today } = activity(data.logs);
+  main.innerHTML = `<table class="deck-list" aria-label="Decks">
+    <thead><tr><th scope="col">Deck</th><th scope="col">New</th><th scope="col">Learn</th>
+    <th scope="col">Due</th><th scope="col" aria-label="Options"></th></tr></thead>
+    <tbody>${rows}</tbody></table>
+    <section class="hero"><p>Studied ${total(today)} today.</p>
+    ${q.length ? btn("study", "Study Now", "primary") : data.cards.length ? esc(nextReview(upcoming())) : "Add cards to start studying."}</section>
+    <div class="anki-tools flex wrap">${btn("new", "Create Deck")}${btn("import", "Import File")}</div>
+    ${data.remind && Date.now() - data.backup >= 86400000 * data.remind ? btn("backup", "Time for a backup · Download now", "full") : ""}`;
 }
 // The on-screen keyboard can shrink the visual viewport without resizing
 // the layout viewport. Keep the dialog scrollable above it, including on iPad.
@@ -546,7 +571,7 @@ function dashboard() {
     return `<li title="${label}" data-level="${Math.ceil(count * 4 / peak)}"><span>${label}</span></li>`;
   }).join("");
   const max = Math.max(1, ...s.week.map((day) => day.count));
-  main.innerHTML = heading("Statistics") +
+  main.innerHTML = heading("Statistics", btn("History", icon("History") + "History")) +
     `<div class="stats-filters"><select id="scope" aria-label="Statistics deck"><option value="">All decks</option>${choices(filter)}</select>
       <select id="period" aria-label="Review period">${[7, 30, 90].map((n) =>
         `<option value="${n}" ${n === period ? "selected" : ""}>${n} days</option>`).join("")}</select></div>
@@ -596,7 +621,7 @@ function historyView(max = 50) {
   main.innerHTML =
     heading("Review history", btn("backup", "Back up")) +
     activityPanel() +
-    '<section class="panel">' +
+    '<section class="panel log-list">' +
     data.logs
       .slice(-max)
       .reverse()
@@ -728,29 +753,33 @@ async function rate(grade) {
   current = null;
   study();
 }
-// Appearance is device-local, independent of the library and the light/dark switch.
-const looks = { default: "Default", minimal: "Minimal", classic: "Classic" };
-const lookKey = "featherdeck-appearance";
-function applyLook(value) {
-  const look = Object.hasOwn(looks, value) ? value : "default";
-  document.documentElement.dataset.look = look;
-  const dark = document.documentElement.classList.contains("dark");
-  $("meta[name=theme-color]").content = {
-    default: "#185d49", minimal: dark ? "#353c48" : "#dedfe2", classic: dark ? "#492618" : "#774025",
-  }[look];
+// Switch only the palette when the clock changes. Leave drafts, audio and focus alone.
+let look = "minimal", mode = "auto", lightTimer;
+function applyAppearance() {
+  clearTimeout(lightTimer);
+  const { dark, next } = lighting(mode);
+  const root = document.documentElement;
+  root.dataset.look = look;
+  root.classList.toggle("dark", dark);
+  $("meta[name=theme-color]").content = getComputedStyle(root).getPropertyValue("--tint").trim();
+  if (next && !document.hidden)
+    lightTimer = setTimeout(applyAppearance, Math.max(1, next - Date.now()));
 }
 function appearance() {
-  const chosen = document.documentElement.dataset.look;
+  const choice = ([key, label]) =>
+    `<label class="look-choice">
+      <input type="radio" name="look" value="${key}" ${look === key ? "checked" : ""}>
+      <span aria-hidden="true" class="swatch swatch-${key}">${icon("feather")}</span>
+      <span>${label}</span></label>`;
   return `<fieldset class="appearance"><legend>Appearance</legend>
-    <div class="looks">${Object.entries(looks).map(([key, label]) =>
-      `<label class="look-choice">
-        <input type="radio" name="look" value="${key}" ${chosen === key ? "checked" : ""}>
-        <span aria-hidden="true" class="swatch swatch-${key}">${icon("feather")}</span>
-        <span>${label}</span></label>`,
-    ).join("")}</div>
-    <small id="look-note">Applies immediately on this device.</small></fieldset>`;
+    <div class="looks">${Object.entries(looks).map(choice).join("")}</div>
+    <div class="modes" role="group" aria-label="Color mode">
+    ${Object.entries(modes).map(([key, label]) =>
+      `<label><input type="radio" name="mode" value="${key}" ${mode === key ? "checked" : ""}>${label}</label>`).join("")}
+    </div>
+    <small id="look-note">Auto uses light from 07:00 to 19:00 local time. Changes apply immediately on this device.</small></fieldset>`;
 }
-const build = 13;
+const build = 14;
 function settings() {
   const num = (key, label, min, max) =>
     `<label>${label}<input type="number" name="${key}" min="${min}" max="${max}" value="${data[key]}" required></label>`;
@@ -761,6 +790,7 @@ function settings() {
         <small>Build ${build}</small>
         <button id="check-update" type="button" class="plain">Check for updates</button>
       </div><p id="update-status" role="status"></p>` +
+      btn("sync", icon("sync") + "Sync devices", "full") +
       btn("voices", "Read aloud · " + (installed() ? "Manage voices" : "Get free voices"), "full") +
       num("ret", "FSRS target retention (%)", 70, 99) +
       num("newLimit", "New cards per day", 0, 99999) +
@@ -791,9 +821,17 @@ function settings() {
   );
   $("#check-update").onclick = manualUpdate;
   $(".appearance").onchange = (e) => {
-    applyLook(e.target.value);
+    const changingLook = e.target.name === "look";
+    if (changingLook) look = e.target.value;
+    else mode = e.target.value;
+    applyAppearance();
+    if (changingLook) {
+      toolbar();
+      if (page === "Decks") home();
+      showStatus();
+    }
     try {
-      localStorage.setItem(lookKey, e.target.value);
+      localStorage.setItem(changingLook ? lookKey : modeKey, e.target.value);
     } catch {
       $("#look-note").textContent = "This browser can only keep this look until you reload.";
     }
@@ -981,7 +1019,7 @@ let token = "",
 const credentialStore = () => db.transaction("library").objectStore("library");
 
 function syncBadge() {
-  if (!token && !data?.syncSha && !paused) return "";
+  if (!token && !data?.syncSha && !paused) return look === "anki" ? "" : btn("sync", icon("sync") + "Sync", "plain");
   let label = "Synced";
   if (paused) label = "Sync paused";
   else if (!token) label = "Reconnect to sync";
@@ -1360,10 +1398,6 @@ async function action(a, id) {
       return navigate(a);
     case "close":
       return dialog.close();
-    case "theme":
-      data.dark = !data.dark;
-      await save();
-      return render();
     case "examples":
       return clearExamples();
     case "shareBackup": {
@@ -1652,6 +1686,9 @@ async function checkOffline() {
               "style.css",
               "themes.css",
               "aqua.svg",
+              "appearance.js",
+              "cards.svg",
+              "prism.svg",
               "grain.svg",
               "pen.svg",
               "fsrs.js",
@@ -1705,9 +1742,10 @@ async function init() {
       "<p>Use a secure connection or localhost to open your library.</p></section>";
     return;
   }
-  let look = "default";
-  try { look = localStorage.getItem(lookKey) || look; } catch {}
-  applyLook(look);
+  try { ({ look, mode } = preferences(localStorage)); } catch {}
+  applyAppearance();
+  document.addEventListener("visibilitychange", applyAppearance);
+  window.addEventListener("pageshow", applyAppearance);
   const r = indexedDB.open("featherdeck-v1", 1);
   r.onupgradeneeded = () => r.result.createObjectStore("library");
   db = await request(r);

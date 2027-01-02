@@ -1,4 +1,4 @@
-const version = "featherdeck-v1-13";
+const version = "featherdeck-v1-14";
 const files = [
   "./",
   "index.html",
@@ -22,7 +22,9 @@ const files = [
   "192.png",
   "512.png",
   "app.webmanifest",
-  "hills.webp",
+  "appearance.js",
+  "cards.svg",
+  "prism.svg",
 ];
 self.addEventListener("install", (e) =>
   e.waitUntil(

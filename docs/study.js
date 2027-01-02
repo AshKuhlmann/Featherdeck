@@ -29,7 +29,7 @@ export function plan(data, now = Date.now()) {
   const ratings = Math.max(0, data.limit - today);
   const fresh = Math.max(0, data.newLimit - introduced);
   const decks = new Map(
-    data.decks.map(({ id }) => [id, { total: 0, reviews: 0, fresh: 0 }]),
+    data.decks.map(({ id }) => [id, { total: 0, reviews: 0, fresh: 0, learning: 0 }]),
   );
   const due = [];
   for (const card of data.cards) {
@@ -37,6 +37,7 @@ export function plan(data, now = Date.now()) {
     counts.total++;
     if (card.schedule.dueAt > now) continue;
     counts[card.schedule.reps ? "reviews" : "fresh"]++;
+    if (card.schedule.reps && card.schedule.state !== 2) counts.learning++;
     due.push(card);
   }
   for (const counts of decks.values()) {

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 308 206" fill="none">
+  <ellipse cx="156" cy="175" rx="108" ry="11" fill="#20382f" opacity=".07"/>
+  <g transform="rotate(-13 143 101)">
+    <rect x="40" y="31" width="192" height="130" rx="12" fill="#779689" stroke="#50796d"/>
+    <rect x="43" y="34" width="186" height="123" rx="10" stroke="#c2d6c8"/>
+  </g>
+  <g transform="rotate(12 166 105)">
+    <rect x="70" y="44" width="192" height="130" rx="11" fill="#324333" opacity=".14"/>
+    <rect x="70" y="40" width="192" height="130" rx="11" fill="#f1c897" stroke="#b38858"/>
+  </g>
+  <g transform="rotate(-3 148 111)">
+    <rect x="55" y="52" width="194" height="128" rx="11" fill="#274336" opacity=".16"/>
+    <rect x="55" y="47" width="194" height="128" rx="11" fill="#fffdf5" stroke="#b6b6a2"/>
+    <path stroke="#dedfd0" d="M72 78H232M72 97H232M72 116H232M72 135H232M72 154H232"/>
+    <path stroke="#edb8a5" d="M93 48V174"/>
+    <path stroke="#b58a47" stroke-width="4" stroke-linecap="round" d="M109 46V33a10 10 0 0 1 20 0v37a7 7 0 0 1-14 0V40"/>
+    <path stroke="#ecce90" stroke-width="1.5" d="M108 46V33a10 10 0 0 1 20 0v37a7 7 0 0 1-14 0V40"/>
+    <path stroke="#3c6951" stroke-width="2.5" stroke-linecap="round" d="M126 154Q166 135 196 75"/>
+    <path fill="#386658" d="M152 137Q122 127 133 97Q154 108 152 137M174 111Q198 83 224 101Q210 119 174 111M183 97Q183 65 208 58Q211 76 183 97"/>
+    <path fill="#86a47c" d="M169 119Q142 96 161 77Q175 92 169 119M147 141Q175 113 207 132Q190 149 147 141"/>
+  </g>
+</svg>

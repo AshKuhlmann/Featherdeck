@@ -33,7 +33,7 @@ jobs:
           mkdir -p test-results/themes
           SHOTS=test-results/themes DEVICES_ONLY=1 node tests/mobile.cjs
       - name: Save sample-library theme previews
-        if: github.ref == 'refs/heads/test/automatic-sync'
+        if: always() && github.ref == 'refs/heads/test/automatic-sync'
         uses: actions/upload-artifact@v4
         with:
           name: theme-previews

@@ -304,6 +304,7 @@ async function run(engine, url) {
     assert.equal(writes, checkpoint, "pulling an update must not generate a write");
     await phone.p.reload();
     await phone.synced();
+    await phone.click("Stats");
     await phone.click("History");
     assert.match(await phone.p.innerText("main"), /Canada/);
     const download = phone.p.waitForEvent("download");

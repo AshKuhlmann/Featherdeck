@@ -91,6 +91,7 @@ async function run(engine, url) {
       await p.close();
       await open();
     }
+    await click("Stats");
     await click("History");
     assert.match(await p.innerText("main"), /Canada/);
     assert.equal(await p.locator(".activity li").count(), 7);
@@ -224,6 +225,7 @@ async function run(engine, url) {
     assert.match(remaining, /World Geography/);
     assert.match(remaining, /Quick study/);
     assert.doesNotMatch(remaining, /Biology Basics|Astronomy/);
+    await click("Stats");
     await click("History");
     const download = p.waitForEvent("download");
     await click("backup");
@@ -248,10 +250,11 @@ async function run(engine, url) {
     const other = await context.newPage();
     await other.goto(url);
     await other.waitForSelector("body>footer:has-text('Ready offline')");
-    await other.locator("[data-action=theme]").click();
-    await other.waitForFunction(() =>
-      document.documentElement.classList.contains("dark"),
-    );
+    // Appearance is local to the browser. A real settings write makes p stale.
+    await other.locator("[data-action=settings]").first().click();
+    await other.fill("[name=newLimit]", "23");
+    await other.click("form .primary");
+    await other.locator("dialog").waitFor({ state: "hidden" });
     await p.evaluate(() => {
       const f = window.fetch;
       window.fetch = (url, ...args) => {
@@ -276,6 +279,7 @@ async function run(engine, url) {
       console.log(await p.innerText("dialog"));
       throw e;
     });
+    await click("Stats");
     await click("History");
     assert.match(await p.innerText("main"), /Canada/);
     console.log(
@@ -299,6 +303,7 @@ async function run(engine, url) {
       buffer: Buffer.from(JSON.stringify(contents)),
     });
     await p.waitForSelector("dialog", { state: "hidden" });
+    await click("Stats");
     await click("History");
     await p.setViewportSize({ width: 320, height: 680 });
     assert(await p.evaluate(() => document.body.scrollWidth <= innerWidth));

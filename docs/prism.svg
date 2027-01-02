@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 304 212">
+  <defs>
+    <linearGradient id="ice" x2=".65" y2="1">
+      <stop stop-color="#fff"/><stop offset=".56" stop-color="#f2f7ff"/><stop offset="1" stop-color="#c2d4fb"/>
+    </linearGradient>
+    <linearGradient id="gem" x2=".55" y2="1">
+      <stop stop-color="#7cdfff"/><stop offset=".47" stop-color="#618bfa"/><stop offset="1" stop-color="#6349e5"/>
+    </linearGradient>
+    <linearGradient id="violet" x2=".8" y2="1">
+      <stop stop-color="#e5c6ff"/><stop offset="1" stop-color="#8964f0"/>
+    </linearGradient>
+    <radialGradient id="shade">
+      <stop stop-color="#2847b5" stop-opacity=".45"/><stop offset="1" stop-color="#3347b7" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="159" cy="182" rx="139" ry="24" fill="url(#shade)"/>
+  <rect x="39" y="40" width="186" height="132" rx="25" transform="rotate(-16 132 106)" fill="url(#violet)" stroke="#f1deff"/>
+  <rect x="70" y="38" width="188" height="132" rx="25" transform="rotate(13 164 104)" fill="url(#gem)" stroke="#c6e5ff"/>
+  <g transform="rotate(-5 150 112)">
+    <rect x="53" y="56" width="194" height="134" rx="26" fill="#284b9f" opacity=".18"/>
+    <rect x="53" y="51" width="194" height="134" rx="26" fill="#9eb8f0"/>
+    <rect x="53" y="46" width="194" height="134" rx="26" fill="url(#ice)" stroke="white" stroke-width="2"/>
+    <path fill="url(#gem)" d="M148 67Q155 104 192 111Q155 118 148 155Q141 118 104 111Q141 104 148 67"/>
+    <path fill="url(#violet)" d="M187 65Q190 80 205 83Q190 86 187 101Q184 86 169 83Q184 80 187 65"/>
+  </g>
+</svg>
