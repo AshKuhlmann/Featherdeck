@@ -1021,3 +1021,132 @@ dialog[data-preference] > .between [data-action=settings] svg { width: 23px; hei
   .pref-menu { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .pref-menu .app-version, #update-status { grid-column: 1 / -1; }
 }
+
+/* Install & offline */
+.offline-guide {
+  --inset: 16px;
+  overflow-wrap: anywhere;
+}
+.offline-banner {
+  justify-content: space-between;
+  padding: var(--inset) 6% var(--inset) var(--inset);
+  border-bottom: 1px solid var(--line);
+  background: var(--wash, var(--hero));
+}
+[data-look="aqua"] .offline-banner {
+  background: linear-gradient(90deg, var(--hero) 28%, transparent 98%),
+    url(aqua.svg) center / 100% 100%;
+}
+.dark[data-look="aqua"] .offline-banner {
+  background-image: linear-gradient(90deg, var(--hero) 33%, #16264166), url(aqua.svg);
+}
+.offline-banner .theme-icon {
+  width: 54px;
+  height: 54px;
+  box-shadow: 0 3px 7px #10243433, 0 0 0 1px #0001;
+}
+.offline-banner h3 {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 19px;
+  letter-spacing: -.025em;
+}
+.offline-banner h3 svg { width: 22px; height: 22px; color: var(--green); }
+.offline-banner p { color: var(--ink); margin-top: 3px; }
+.install-options.modes {
+  margin: var(--inset);
+  display: grid;
+  grid-template-columns: 1.55fr 1fr 1fr;
+}
+.install-options label { display: flex; justify-content: center; gap: 5px; font-size: 13px; }
+.install-options svg { width: 17px; height: 17px; }
+.install-steps {
+  margin: 0 var(--inset) 18px;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+}
+.install-steps li { position: relative; padding: 1px 0 0 36px; }
+.install-steps li + li { margin-top: 15px; }
+.install-steps li::before {
+  content: counter(list-item);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: var(--hover);
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 700;
+}
+.install-steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 29px;
+  bottom: -11px;
+  left: 12px;
+  width: 1px;
+  background: var(--line);
+}
+.install-steps strong svg { vertical-align: -3px; color: var(--green); }
+.install-steps p { margin-top: 3px; }
+.offline-library {
+  display: flex;
+  gap: 10px;
+  margin: 17px 3px 12px;
+}
+.offline-library svg { color: var(--green); width: 23px; height: 23px; }
+.offline-library h3 { font-size: 16px; }
+.offline-library p { margin-top: 4px; }
+.offline-guide .pref-data button { padding-inline: 5px; gap: 6px; }
+.offline-guide .pref-data svg { color: var(--green); }
+.offline-guide .app-version {
+  border-top: 1px solid var(--line);
+  margin: 16px 0 -8px;
+  padding-top: 5px;
+}
+.offline-guide #update-status { margin-top: 8px; }
+@media (max-height: 740px) {
+  :root dialog[data-preference="offline"] > .between:first-child { margin-bottom: 9px; }
+  .offline-guide { --inset: 10px; }
+  .offline-guide p { font-size: 13px; line-height: 1.4; }
+  .offline-library { margin-block: 10px; }
+  .install-steps { margin-bottom: 11px; }
+  .install-steps li + li { margin-top: 10px; }
+  .install-steps li:not(:last-child)::after { bottom: -6px; }
+  .offline-guide .app-version { margin-top: 9px; padding-top: 0; }
+}
+@media (max-width: 430px) and (min-height: 741px) {
+  .offline-guide { --inset: 12px; }
+}
+@media (max-width: 430px) {
+  .offline-guide .pref-data button { font-size: 13px; }
+  .offline-banner .theme-icon { width: 44px; height: 44px; }
+  .install-steps { font-size: 14px; }
+  .install-options label { flex-direction: column; gap: 1px; }
+}
+@media (max-width: 385px) {
+  .offline-guide .pref-data svg { display: none; }
+  .install-options label { font-size: 12px; }
+}
+
+@media (max-height: 520px) and (min-width: 640px) {
+  :root dialog[data-preference="offline"] { width: min(790px, 96%); }
+  .offline-guide {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: 16px;
+  }
+  .offline-guide .pref-group { grid-row: 1 / 5; }
+  .offline-library { margin-top: 0; }
+  .offline-guide .pref-data button { font-size: 13px; }
+  .offline-guide .pref-data svg { display: none; }
+  .install-options label { flex-direction: column; gap: 1px; }
+  .install-steps { font-size: 14px; }
+}
