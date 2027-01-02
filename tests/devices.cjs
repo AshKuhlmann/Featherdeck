@@ -50,7 +50,8 @@ async function appearance(page, device, touchMode) {
   assert.match(await page.innerText("main"), /0 reviews in 30 days/);
   await hit("header [data-action=Decks]");
   console.log(device, "guided preview with no ratings passed");
-  assert.equal(await root.getAttribute("data-look"), "minimal");
+  const automatic = touchMode ? "classic" : "aqua";
+  assert.equal(await root.getAttribute("data-look"), automatic);
   const shot = async (name) => {
     if (process.env.SHOTS && device.startsWith("webkit"))
       await page.screenshot({ path: process.env.SHOTS + "/" + device + "-" + name + ".png", scale: "css" });
@@ -71,6 +72,9 @@ async function appearance(page, device, touchMode) {
   await hit("[data-action=settings]");
   await checkMenu();
   await pref("appearance");
+  assert.ok(await page.locator('[name=look][value=device]').isChecked());
+  assert.equal((await page.innerText(".device-note strong")).toLowerCase(), automatic);
+  await shot("device-appearance");
   assert.ok(await page.locator('[name=mode][value=auto]').isChecked());
   await hit('.modes label:has([value="light"])');
   await hit("[data-action=close]");
@@ -198,7 +202,18 @@ async function appearance(page, device, touchMode) {
     await mode("light");
     await page.locator("html:not(.dark)").waitFor();
   }
-  console.log(device, "theme switching, persistence and dark study passed");
+  await hit("[data-action=settings]");
+  await pref("appearance");
+  await hit('.look-choice:has([value=device])');
+  await hit("[data-action=close]");
+  await page.reload();
+  await page.locator(".hero").waitFor();
+  assert.equal(await root.getAttribute("data-look"), automatic);
+  assert.equal(await page.locator("header .theme-icon").getAttribute("src"), "icon-" + automatic + ".png");
+  assert.deepEqual(await page.evaluate(() => [
+    localStorage.getItem("featherdeck-look-v2"), localStorage.getItem("featherdeck-mode"),
+  ]), ["device", "light"]);
+  console.log(device, "device theme, manual override, persistence and dark study passed");
 }
 
 async function touch(browser, url, name, profile, width, height) {
@@ -221,6 +236,7 @@ async function touch(browser, url, name, profile, width, height) {
     await p.goto(url);
     await p.locator("body > footer").filter({ hasText: "Ready offline" }).waitFor();
     await checkSize(p, name + " home");
+    assert.equal(await p.getAttribute("html", "data-look"), "classic");
     if (name === "iPhone") {
       await resize(320, 660);
       await appearance(p, browser.browserType().name() + "-phone", true);
@@ -250,6 +266,7 @@ async function touch(browser, url, name, profile, width, height) {
     await button("show").waitFor();
     const question = await p.innerText(".study .text");
     await resize(height, width);
+    assert.equal(await p.getAttribute("html", "data-look"), "classic");
     assert.equal(await p.innerText(".study .text"), question);
     await tap("show");
     await p.locator(".ratings button").last().waitFor();
@@ -313,6 +330,9 @@ async function desktop(browser, url) {
     await page.locator("dialog [data-action=close]").click();
     await page.locator(".hero [data-action=study]").waitFor();
     await checkSize(page, "desktop");
+    await page.setViewportSize({ width: 375, height: 700 });
+    assert.equal(await page.getAttribute("html", "data-look"), "aqua");
+    await page.setViewportSize({ width: 1366, height: 900 });
     await appearance(page, browser.browserType().name() + "-desktop", false);
     await page.locator(".hero [data-action=study]").click();
     await page.keyboard.press("Space");

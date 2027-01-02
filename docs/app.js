@@ -1,4 +1,4 @@
-import { looks, modes, lookKey, modeKey, preferences, lighting } from "./appearance.js";
+import { looks, modes, lookKey, modeKey, deviceProfile, preferences, lighting } from "./appearance.js";
 import {
   cloze, ordinals, parseBackup, parts, validImage, validText,
 } from "./library.js";
@@ -776,11 +776,13 @@ async function rate(grade) {
   study();
 }
 // Switch only the palette when the clock changes. Leave drafts, audio and focus alone.
-let look = "minimal", mode = "auto", lightTimer;
+const device = deviceProfile(navigator);
+let theme = "device", look = device.look, mode = "auto", lightTimer;
 function applyAppearance() {
   clearTimeout(lightTimer);
   const { dark, next } = lighting(mode);
   const root = document.documentElement;
+  look = theme === "device" ? device.look : theme;
   if (root.dataset.look !== look) {
     root.dataset.look = look;
     for (const link of document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]'))
@@ -792,20 +794,22 @@ function applyAppearance() {
     lightTimer = setTimeout(applyAppearance, Math.max(1, next - Date.now()));
 }
 function appearance() {
+  const automatic = device.look === "aqua" ? "laptop" : "phone";
   const choice = ([key, label]) =>
     `<label class="look-choice">
-      <input type="radio" name="look" value="${key}" ${look === key ? "checked" : ""}>
-      ${badge(key)}
+      <input type="radio" name="look" value="${key}" ${theme === key ? "checked" : ""}>
+      ${key === "device" ? icon(automatic) : badge(key)}
       <span>${label}</span></label>`;
   return `<fieldset class="appearance"><legend>Theme</legend>
-    <div class="looks">${Object.entries(looks).map(choice).join("")}</div>
+    <div class="looks">${Object.entries({ device: "Device", ...looks }).map(choice).join("")}</div>
+    <small class="device-note">Device selects <strong>${looks[device.look]}</strong> here. Phones and tablets use Classic, computers use Aqua.</small>
     <h3>Color mode</h3><div class="modes" role="group" aria-label="Color mode">
     ${Object.entries(modes).map(([key, label]) =>
       `<label><input type="radio" name="mode" value="${key}" ${mode === key ? "checked" : ""}>${label}</label>`).join("")}
     </div>
-    <small id="look-note">Auto uses light from 07:00 to 19:00. Changes apply immediately on this device.</small></fieldset>`;
+    <small id="look-note">Auto uses light from 07:00 to 19:00 local time.</small></fieldset>`;
 }
-const build = 17;
+const build = 18;
 const badge = (key) => `<img class="theme-icon" width="28" height="28" alt="" src="icon-${key}.png">`;
 
 function updateControls() {
@@ -822,7 +826,7 @@ function settings() {
   modal("Settings",
     '<div class="pref-menu">' +
       '<div class="pref-group">' +
-        row("appearance", "Appearance", null, looks[look]) +
+        row("appearance", "Appearance", null, (theme === "device" ? "Auto · " : "") + looks[look]) +
         row("study", "Study settings", "Decks") +
         row("voices", "Read aloud", "sound", installed() ? "Ready" : "") +
       '</div><div class="pref-group">' +
@@ -854,7 +858,7 @@ function appearanceSettings() {
   modal("Appearance", appearance());
   $(".appearance").onchange = (e) => {
     const changingLook = e.target.name === "look";
-    if (changingLook) look = e.target.value;
+    if (changingLook) theme = e.target.value;
     else mode = e.target.value;
     applyAppearance();
     if (changingLook) {
@@ -940,12 +944,9 @@ function installSteps(device) {
 }
 
 function offlineSettings() {
-  // iPad Safari can identify itself as a Mac. The picker always allows switching.
-  const mac = /Macintosh/.test(navigator.userAgent);
-  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (mac && navigator.maxTouchPoints > 1);
-  const device = ios ? "ios" : mac ? "mac" : "other";
+  const selected = device.install;
   const option = (key, glyph, label) => `<label>
-    <input type="radio" name="device" value="${key}" ${key === device ? "checked" : ""}>
+    <input type="radio" name="device" value="${key}" ${key === selected ? "checked" : ""}>
     ${icon(glyph)}${label}</label>`;
   modal("Install & offline", `<div class="offline-guide">
     <section class="pref-group">
@@ -957,7 +958,7 @@ function offlineSettings() {
         ${option("mac", "laptop", "Mac")}
         ${option("other", "globe", "Other")}
       </div>
-      <ol class="install-steps" role="list" aria-live="polite">${installSteps(device)}</ol>
+      <ol class="install-steps" role="list" aria-live="polite">${installSteps(selected)}</ol>
     </section>
     <section class="offline-library">
       ${icon("shield")}
@@ -1894,7 +1895,7 @@ async function init() {
       "<p>Use a secure connection or localhost to open your library.</p></section>";
     return;
   }
-  try { ({ look, mode } = preferences(localStorage)); } catch {}
+  try { ({ look: theme, mode } = preferences(localStorage)); } catch {}
   applyAppearance();
   document.addEventListener("visibilitychange", applyAppearance);
   window.addEventListener("pageshow", applyAppearance);

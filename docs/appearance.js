@@ -6,13 +6,27 @@ export const modes = { auto: "Auto", light: "Light", dark: "Dark" };
 export const lookKey = "featherdeck-look-v2";
 export const modeKey = "featherdeck-mode";
 
+// Use stable browser hints rather than viewport size. An iPad requesting
+// desktop pages can report Macintosh, while Windows laptops can have touch.
+export function deviceProfile({ userAgent = "", platform = "", maxTouchPoints = 0, userAgentData }) {
+  const mac = /Macintosh/i.test(userAgent) || /^Mac/i.test(platform);
+  const ios = /iPhone|iPad|iPod/i.test(userAgent) || (mac && maxTouchPoints > 1);
+  const mobile = ios || userAgentData?.mobile || userAgentData?.platform === "Android" ||
+    /Android|Mobile|Tablet|Silk\/|Kindle/i.test(userAgent);
+  return {
+    look: mobile ? "classic" : "aqua",
+    install: ios ? "ios" : mac ? "mac" : "other",
+  };
+}
+
 export function preferences(storage) {
   const old = storage.getItem("featherdeck-appearance");
   const next = storage.getItem(lookKey);
   const mode = storage.getItem(modeKey);
-  const migrated = old === "minimal" ? "aqua" : old === "classic" ? "classic" : "minimal";
+  const migrated = old === "minimal" ? "aqua" : old === "classic" ? "classic" :
+    old === "default" ? "minimal" : "device";
   return {
-    look: Object.hasOwn(looks, next) ? next : migrated,
+    look: next === "device" || Object.hasOwn(looks, next) ? next : migrated,
     mode: Object.hasOwn(modes, mode) ? mode : "auto",
   };
 }

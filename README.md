@@ -49,11 +49,13 @@ Playback requires a current browser with WebAssembly SIMD, module workers, Web A
 
 Tap **Featherdeck** to return to the deck list. Use **Browse** to edit or import cards and **Stats → History** for recent ratings. Open **Sync** in the footer or **Settings → Sync devices**.
 
-Choose a look and a color mode in **Settings → Appearance**. Tap the back arrow for the Settings list or × to return to the app. Both apply immediately, work offline and stay on this device. **Auto** uses light from 07:00 until 19:00 local time and dark overnight. Choose **Light** or **Dark** to keep the same palette all day.
+**Settings → Appearance → Device** is the default. It picks Aqua on a Mac or PC and Classic on an iPhone, iPad or other mobile device. It uses local browser hints, so rotating or resizing the window keeps the same theme. Existing manual selections stay in place. Choose Device to return to automatic selection or pick any theme if the browser misidentifies your device.
+
+Theme and color mode are independent. Tap the back arrow for the Settings list or × to return to the app. Both apply immediately, work offline and stay on this device. **Auto** uses light from 07:00 until 19:00 local time and dark overnight. Choose **Light** or **Dark** to keep the same palette all day.
 
 The app and browser tab use a matching icon. When adding Featherdeck to an Apple Home Screen, select a theme in Safari first. The system can keep an existing installation’s original icon. Keep your installation and local cards intact if its icon stays the same.
 
-- **Minimal** is the new default, with warm paper, sage accents and an illustrated stack of cards.
+- **Minimal** uses warm paper, sage accents and an illustrated stack of cards.
 - **Aqua** retains the former Minimal design, including the silver toolbar, blue controls and folder icons. Devices that had selected the old Minimal open in Aqua.
 - **Classic** keeps the stitched leather toolbar, ruled notebook and glossy iOS 6-style controls.
 - **Modern** uses softly raised buttons, rounded cards and indigo highlights.
